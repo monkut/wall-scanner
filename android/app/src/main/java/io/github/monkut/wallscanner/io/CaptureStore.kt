@@ -11,6 +11,7 @@ import io.github.monkut.wallscanner.CrashLog
 import io.github.monkut.wallscanner.Labels
 import io.github.monkut.wallscanner.R
 import io.github.monkut.wallscanner.core.Definition
+import io.github.monkut.wallscanner.core.FaceEstimate
 import io.github.monkut.wallscanner.core.FeetRule
 import io.github.monkut.wallscanner.core.Image
 import io.github.monkut.wallscanner.core.Keyframe
@@ -26,6 +27,7 @@ import io.github.monkut.wallscanner.core.PlyWriter
 import io.github.monkut.wallscanner.core.SceneJson
 import io.github.monkut.wallscanner.core.Thumbnail
 import io.github.monkut.wallscanner.core.VoxelCloud
+import io.github.monkut.wallscanner.core.WallFace
 import io.github.monkut.wallscanner.core.WallFrame
 import io.github.monkut.wallscanner.core.WallSurface
 import io.github.monkut.wallscanner.core.SceneBuilder
@@ -142,6 +144,24 @@ object CaptureStore {
         val e = scene.getJSONObject("wall").getJSONArray("extent")
         (e.getDouble(3) - e.getDouble(1)).toFloat()
     }.getOrNull()
+
+    /**
+     * Captures of wall [wallId] a wall's faces can be estimated from (#74): with a point cloud and a judged scene
+     * that did not drift, newest first.
+     */
+    fun wallScans(context: Context, wallId: String): List<File> = list(context).filter { dir ->
+        File(dir, PLY_FILE).exists() && readPlace(dir).wallId == wallId &&
+            runCatching { JSONObject(readScene(dir)).optJSONObject("quality")?.optBoolean("drifted", true) == false }.getOrDefault(false)
+    }
+
+    /** The wall's faces as capture [dir] saw them ([FaceEstimate]); null without a point cloud or a wall plane. Call off the main thread. */
+    fun estimateFaces(dir: File, name: (Int) -> String): List<WallFace>? {
+        val ply = File(dir, PLY_FILE)
+        if (!ply.exists()) return null
+        val cloud = ply.inputStream().use { PlyReader.read(it) }
+        val surface = SceneBuilder.surface(cloud, readCameraPositions(dir))?.second ?: return null
+        return FaceEstimate.of(cloud, surface, name)
+    }
 
     /** Re-assigns an existing capture (older ones have no location) without touching the rest of capture.json. */
     fun setLocation(dir: File, locationId: String, setId: String, wallId: String = "") {

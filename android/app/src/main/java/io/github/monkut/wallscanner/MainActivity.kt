@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.ListView
 import android.widget.RadioButton
@@ -35,6 +36,7 @@ import io.github.monkut.wallscanner.core.RouteDefinition
 import io.github.monkut.wallscanner.core.RouteKind
 import io.github.monkut.wallscanner.core.TNutPattern
 import io.github.monkut.wallscanner.core.UnitSystem
+import io.github.monkut.wallscanner.core.WallFace
 import io.github.monkut.wallscanner.core.WallMap
 import io.github.monkut.wallscanner.io.CaptureJoin
 import io.github.monkut.wallscanner.io.CaptureStore
@@ -550,7 +552,7 @@ class MainActivity : AppCompatActivity() {
         fun show() {
             val map = WallStore.readMap(this, wall.id)
             summary.text = map?.let { Labels.wallMap(this, it) } ?: getString(R.string.wall_map_not_set)
-            button.setText(if (map == null) R.string.wall_map_set_up else R.string.wall_map_edit)
+            button.setText(if (map == null) R.string.wall_map_set_up else if (map.confirmed) R.string.wall_map_view else R.string.wall_map_edit)
         }
         show()
         button.setOnClickListener { handleWallMap(wall) { show() } }
@@ -558,7 +560,10 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Wall map form (#8 phase 4): the wall's size, sheet size and orientation, T-nut pitch, pattern and first-hole
-     * offset, drawn to scale as the climber types. Save keeps the form open with a toast while the map is invalid.
+     * offset, drawn to scale as the climber types, and its faces (#74): estimated from a scan of the wall, edited,
+     * the tilt optionally read with the phone flat on the panel. Save keeps the form open with a toast while the
+     * map is invalid. Confirm locks the map: a confirmed map opens read-only (a changed wall is deleted and
+     * registered again).
      */
     private fun handleWallMap(wall: Wall, onSaved: () -> Unit) {
         val view = LayoutInflater.from(this).inflate(R.layout.dialog_wall_map, null)
@@ -583,7 +588,46 @@ class MainActivity : AppCompatActivity() {
         pattern.check(if (start.pattern == TNutPattern.STAGGERED) R.id.patternStaggered else R.id.patternSquare)
         offsetU.setText(Labels.centimetres(start.offsetU))
         offsetV.setText(Labels.centimetres(start.offsetV))
-        fun read(): WallMap? {
+        val faceRows = view.findViewById<LinearLayout>(R.id.faceRows)
+        val tiltMeter = TiltMeter(this)
+        fun addFaceRow(face: WallFace?) {
+            val row = LayoutInflater.from(this).inflate(R.layout.item_wall_face, faceRows, false)
+            val name = row.findViewById<EditText>(R.id.faceName)
+            val tilt = row.findViewById<EditText>(R.id.faceTilt)
+            name.setText(face?.name ?: getString(R.string.face_default_name, faceRows.childCount + 1))
+            if (face != null) {
+                tilt.setText(Labels.degrees(face.tilt))
+                row.findViewById<EditText>(R.id.faceTurn).setText(Labels.degrees(face.turn))
+                row.findViewById<EditText>(R.id.faceWidth).setText(Labels.metres(face.width))
+                row.findViewById<EditText>(R.id.faceHeight).setText(Labels.metres(face.height))
+            }
+            row.findViewById<View>(R.id.btnRemoveFace).setOnClickListener { faceRows.removeView(row) }
+            row.findViewById<View>(R.id.btnMeasureTilt).apply {
+                isEnabled = tiltMeter.available
+                setOnClickListener { tiltMeter.measure { tilt.setText(Labels.degrees(it)) } }
+            }
+            faceRows.addView(row)
+        }
+        /** The faces as typed; null when one is incomplete (a blank turn is 0°: the first face, or one facing the same way). */
+        fun readFaces(): List<WallFace>? {
+            return (0 until faceRows.childCount).map { i ->
+                val row = faceRows.getChildAt(i)
+                WallFace(
+                    row.findViewById<EditText>(R.id.faceName).text.toString().trim(),
+                    numberOf(row.findViewById(R.id.faceTilt)) ?: return null,
+                    numberOf(row.findViewById(R.id.faceTurn)) ?: 0f,
+                    numberOf(row.findViewById(R.id.faceWidth)) ?: return null,
+                    numberOf(row.findViewById(R.id.faceHeight)) ?: return null,
+                )
+            }
+        }
+        start.faces.forEach(::addFaceRow)
+        view.findViewById<View>(R.id.btnAddFace).setOnClickListener { addFaceRow(null) }
+        view.findViewById<View>(R.id.btnEstimateFaces).setOnClickListener {
+            handleEstimateFaces(wall) { faces -> faceRows.removeAllViews(); faces.forEach(::addFaceRow) }
+        }
+        /** The map without its faces: what the to-scale preview draws. */
+        fun readSheets(): WallMap? {
             val (short, long) = if (sheet.checkedRadioButtonId == R.id.sheet1220) WallMap.SHEET_4X8 else WallMap.SHEET_JIS
             val standing = orientation.checkedRadioButtonId == R.id.sheetStanding
             val map = WallMap(
@@ -594,26 +638,104 @@ class MainActivity : AppCompatActivity() {
             )
             return map.takeIf { it.valid }
         }
-        fun redraw() { preview.map = read() }
+        fun read(): WallMap? {
+            val faces = readFaces() ?: return null
+            return readSheets()?.withFaces(faces)?.takeIf { it.valid }
+        }
+        fun redraw() { preview.map = readSheets() }
         listOf(width, height, pitch, offsetU, offsetV).forEach { it.onChange { redraw() } }
         listOf(sheet, orientation, pattern).forEach { it.setOnCheckedChangeListener { _, _ -> redraw() } }
         redraw()
+        if (existing?.confirmed == true) {
+            view.disableAll()
+            view.findViewById<View>(R.id.faceButtons).visibility = View.GONE
+            view.findViewById<View>(R.id.wallFacesHint).visibility = View.GONE
+            for (i in 0 until faceRows.childCount) {
+                faceRows.getChildAt(i).findViewById<View>(R.id.btnRemoveFace).visibility = View.GONE
+                faceRows.getChildAt(i).findViewById<View>(R.id.btnMeasureTilt).visibility = View.GONE
+            }
+            view.findViewById<TextView>(R.id.wallMapLocked).apply {
+                visibility = View.VISIBLE
+                text = getString(R.string.wall_map_locked, Labels.isoDateTime(this@MainActivity, existing.confirmedAt ?: ""))
+            }
+            AlertDialog.Builder(this).setTitle(R.string.wall_map).setView(view).setNegativeButton(R.string.close, null).show()
+            return
+        }
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.wall_map)
             .setView(view)
             .setPositiveButton(R.string.save, null)
+            .setNeutralButton(R.string.wall_map_confirm, null)
             .setNegativeButton(android.R.string.cancel, null)
             .show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        fun valid(): WallMap? {
             val map = read()
-            if (map == null) {
-                Toast.makeText(this, R.string.wall_map_invalid, Toast.LENGTH_LONG).show()
-                return@setOnClickListener
-            }
+            if (map == null) Toast.makeText(this, R.string.wall_map_invalid, Toast.LENGTH_LONG).show()
+            return map
+        }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val map = valid() ?: return@setOnClickListener
             WallStore.writeMap(this, wall.id, map)
             onSaved()
             dialog.dismiss()
         }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            val map = valid() ?: return@setOnClickListener
+            if (map.faces.isEmpty()) {
+                Toast.makeText(this, R.string.wall_map_confirm_no_faces, Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            AlertDialog.Builder(this)
+                .setTitle(R.string.wall_map_confirm)
+                .setMessage(getString(R.string.wall_map_confirm_message, wall.name))
+                .setPositiveButton(R.string.wall_map_confirm) { _, _ ->
+                    WallStore.writeMap(this, wall.id, map.confirm(CaptureStore.nowIso()))
+                    onSaved()
+                    dialog.dismiss()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    /**
+     * Estimates the wall's faces (#74) from one of its scans the climber picks (judged, not drifted, newest first)
+     * and hands them to [onFaces], which replaces the form's faces; Cancel on the form keeps the saved ones.
+     */
+    private fun handleEstimateFaces(wall: Wall, onFaces: (List<WallFace>) -> Unit) {
+        val scans = CaptureStore.wallScans(this, wall.id)
+        if (scans.isEmpty()) {
+            Toast.makeText(this, getString(R.string.estimate_faces_none, wall.name), Toast.LENGTH_LONG).show()
+            return
+        }
+        var index = 0
+        AlertDialog.Builder(this)
+            .setTitle(R.string.estimate_faces_pick)
+            .setSingleChoiceItems(scans.map { Labels.captureDate(this, it.name) }.toTypedArray(), index) { _, which -> index = which }
+            .setPositiveButton(R.string.estimate_faces) { _, _ ->
+                val dir = scans[index]
+                val progress = AlertDialog.Builder(this).setMessage(R.string.estimating_faces).setCancelable(false).show()
+                thread(name = "estimate-faces") {
+                    val faces = runCatching { CaptureStore.estimateFaces(dir) { getString(R.string.face_default_name, it + 1) } }.getOrNull()
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        progress.dismiss()
+                        if (faces.isNullOrEmpty()) {
+                            Toast.makeText(this, R.string.estimate_faces_failed, Toast.LENGTH_LONG).show()
+                            return@runOnUiThread
+                        }
+                        onFaces(faces)
+                        Toast.makeText(this, getString(R.string.estimate_faces_done, faces.size, Labels.captureDate(this, dir.name)), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun View.disableAll() {
+        isEnabled = false
+        if (this is ViewGroup) for (i in 0 until childCount) getChildAt(i).disableAll()
     }
 
     /** The field's number ("4.2", "4,2"), null when blank or not one. */

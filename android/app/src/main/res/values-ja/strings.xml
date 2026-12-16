@@ -100,7 +100,7 @@
     <string name="first_hole_label">合板の左下の角から最初の穴まで</string>
     <string name="offset_across">横</string>
     <string name="offset_up">縦</string>
-    <string name="wall_map_invalid">マップを確認してください: 幅と高さは 0.5〜30 m、間隔は 5〜50 cm、最初の穴は 1 間隔以内。</string>
+    <string name="wall_map_invalid">マップを確認してください: 幅と高さは 0.5〜30 m、間隔は 5〜50 cm、最初の穴は 1 間隔以内。各面には名前、傾き −89〜89°、向き −180〜180°、幅と高さ 0.1〜30 m が必要です。</string>
     <string name="grade_system">グレード表記</string>
     <string name="grades_kyu">級/段</string>
     <string name="grades_v">V</string>
@@ -326,5 +326,49 @@
     </plurals>
     <plurals name="clips">
         <item quantity="other">撮影 %d トライ</item>
+    </plurals>
+    <!-- Wall faces (#74) -->
+    <string name="wall_faces">面</string>
+    <string name="wall_faces_hint">壁の平らなパネルごとの面。傾き(垂直から): + 前傾、− スラブ。向き: 最初の面からの角度(上から見て反時計回り)。高さは斜面に沿った長さ。スキャンから推定し、分かる値を修正してください。</string>
+    <string name="face_name">名前</string>
+    <string name="face_default_name">面 %1$d</string>
+    <string name="face_tilt">傾き</string>
+    <string name="face_turn">向き</string>
+    <string name="face_width">幅</string>
+    <string name="face_height">高さ</string>
+    <string name="unit_deg">°</string>
+    <string name="remove_face">削除</string>
+    <string name="add_face">面を追加</string>
+    <string name="estimate_faces">スキャンから推定</string>
+    <string name="estimate_faces_pick">どのスキャンから推定しますか?</string>
+    <string name="estimate_faces_none">%1$s の使えるスキャンがまだありません: 先に壁をスキャンしてください(ずれのないスキャン)。</string>
+    <string name="estimating_faces">面を推定しています…</string>
+    <string name="estimate_faces_failed">そのスキャンに面が見つかりませんでした。</string>
+    <string name="estimate_faces_done">%2$s のスキャンから %1$d 面。サイズは数 %% ずれることがあります: 分かる値を修正してください。</string>
+    <string name="wall_map_confirm">確定</string>
+    <string name="wall_map_confirm_message">%1$s のマップを確定しますか? 確定した壁はロックされます: 壁が変わったら削除して登録し直してください。</string>
+    <string name="wall_map_confirm_no_faces">確定する前に壁の面を追加してください。</string>
+    <string name="wall_map_confirmed">確定済み</string>
+    <string name="wall_map_locked">%1$s に確定。ロック中: 壁が変わったら削除して登録し直してください。</string>
+    <string name="wall_map_view">表示…</string>
+    <string name="close">閉じる</string>
+    <string name="measure_tilt">傾きを測る</string>
+    <string name="tilt_instructions">画面側をパネルに平らに押し当て(背面はカメラの出っ張りで傾きます)、静止してください。開始を押すとカウントダウン後にビープ音、2 秒間測って再びビープ音が鳴ります。</string>
+    <string name="tilt_instructions_uncalibrated">画面側をパネルに平らに押し当て(背面はカメラの出っ張りで傾きます)、静止してください。開始を押すとカウントダウン後にビープ音、2 秒間測って再びビープ音が鳴ります。まだ校正していません: 約 0.3° ずれることがあります。校正は平らな場所で 1 分ほどです。</string>
+    <string name="tilt_start">開始</string>
+    <string name="tilt_use">使う</string>
+    <string name="tilt_calibrate">校正</string>
+    <string name="tilt_press_on">画面をパネルに当ててください… %1$d</string>
+    <string name="tilt_lay_up">画面を上にして置いてください… %1$d</string>
+    <string name="tilt_lay_down">同じ場所で画面を下にしてください… %1$d</string>
+    <string name="tilt_hold_still">静止してください…</string>
+    <string name="tilt_moved">測定中に動きました。もう一度お試しください。</string>
+    <string name="tilt_result">傾き %1$s°</string>
+    <string name="tilt_result_uncalibrated">傾き %1$s°(未校正: 約 ±0.3°)</string>
+    <string name="tilt_calibrate_up">平らで安定した場所(テーブルや床)に画面を上にして置き、開始を押してください。</string>
+    <string name="tilt_calibrate_down">開始を押して、同じ場所で画面を下にしてください。</string>
+    <string name="tilt_calibrated">校正しました。</string>
+    <plurals name="wall_faces_count">
+        <item quantity="other">%d 面</item>
     </plurals>
 </resources>

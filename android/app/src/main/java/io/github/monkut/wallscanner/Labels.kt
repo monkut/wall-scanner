@@ -30,10 +30,18 @@ object Labels {
     private val CAPTURE_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
 
     /** "4.2 × 3.65 m · 910 × 1820 mm sheets · 20 cm grid" (sheet sides as mounted). */
-    fun wallMap(c: Context, map: WallMap): String = c.getString(
-        R.string.wall_map_summary, metres(map.width), metres(map.height),
-        "${millimetres(map.sheetWidth)} × ${millimetres(map.sheetHeight)}", centimetres(map.pitch),
+    fun wallMap(c: Context, map: WallMap): String = join(
+        c,
+        c.getString(
+            R.string.wall_map_summary, metres(map.width), metres(map.height),
+            "${millimetres(map.sheetWidth)} × ${millimetres(map.sheetHeight)}", centimetres(map.pitch),
+        ),
+        if (map.faces.isEmpty()) "" else c.resources.getQuantityString(R.plurals.wall_faces_count, map.faces.size, map.faces.size),
+        if (map.confirmed) c.getString(R.string.wall_map_confirmed) else "",
     )
+
+    /** Degrees as a plain number for a form field or a message: "12.5", "-3". */
+    fun degrees(d: Float): String = plain(d, 1)
 
     /** Metres as a plain number for a form field or a summary: "4.2", "3.65". */
     fun metres(m: Float): String = plain(m, 2)

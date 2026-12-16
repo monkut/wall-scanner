@@ -102,7 +102,7 @@
     <string name="first_hole_label">First hole from a sheet\'s bottom-left corner</string>
     <string name="offset_across">Across</string>
     <string name="offset_up">Up</string>
-    <string name="wall_map_invalid">Check the map: width and height 0.5–30 m, pitch 5–50 cm, first hole within one pitch.</string>
+    <string name="wall_map_invalid">Check the map: width and height 0.5–30 m, pitch 5–50 cm, first hole within one pitch; each face needs a name, a tilt of −89–89°, a turn of −180–180° and a width and height of 0.1–30 m.</string>
     <string name="grade_system">Grade scale</string>
     <string name="grades_kyu">Q/D</string>
     <string name="grades_v">V</string>
@@ -342,5 +342,50 @@
     <plurals name="clips">
         <item quantity="one">%d filmed attempt</item>
         <item quantity="other">%d filmed attempts</item>
+    </plurals>
+    <!-- Wall faces (#74) -->
+    <string name="wall_faces">Faces</string>
+    <string name="wall_faces_hint">Each flat panel of the wall. Tilt from vertical: + overhang, − slab. Turn: degrees from the first face, counterclockwise seen from above. Height runs along the slope. Estimate from a scan, then correct what you know.</string>
+    <string name="face_name">Name</string>
+    <string name="face_default_name">Face %1$d</string>
+    <string name="face_tilt">Tilt</string>
+    <string name="face_turn">Turn</string>
+    <string name="face_width">Width</string>
+    <string name="face_height">Height</string>
+    <string name="unit_deg">°</string>
+    <string name="remove_face">Remove</string>
+    <string name="add_face">Add face</string>
+    <string name="estimate_faces">Estimate from scan</string>
+    <string name="estimate_faces_pick">Estimate from which scan?</string>
+    <string name="estimate_faces_none">No usable scan of %1$s yet: scan the wall (a scan that did not drift) first.</string>
+    <string name="estimating_faces">Estimating the faces…</string>
+    <string name="estimate_faces_failed">No faces found in that scan.</string>
+    <string name="estimate_faces_done">%1$d faces from the scan of %2$s. Sizes can be a few %% off: correct what you know.</string>
+    <string name="wall_map_confirm">Confirm</string>
+    <string name="wall_map_confirm_message">Confirm the map of %1$s? A confirmed wall is locked: if the wall changes, delete it and register it again.</string>
+    <string name="wall_map_confirm_no_faces">Add the wall\'s faces before confirming.</string>
+    <string name="wall_map_confirmed">confirmed</string>
+    <string name="wall_map_locked">Confirmed %1$s. Locked: if the wall changes, delete it and register it again.</string>
+    <string name="wall_map_view">View…</string>
+    <string name="close">Close</string>
+    <string name="measure_tilt">Measure tilt</string>
+    <string name="tilt_instructions">Press the screen flat against the panel (screen side: the camera bump tilts the back) and hold still. Tap Start: it counts down, beeps, reads for 2 seconds and beeps again.</string>
+    <string name="tilt_instructions_uncalibrated">Press the screen flat against the panel (screen side: the camera bump tilts the back) and hold still. Tap Start: it counts down, beeps, reads for 2 seconds and beeps again. Not calibrated yet: readings can be about 0.3° off; Calibrate takes a minute on any flat surface.</string>
+    <string name="tilt_start">Start</string>
+    <string name="tilt_use">Use</string>
+    <string name="tilt_calibrate">Calibrate</string>
+    <string name="tilt_press_on">Press the screen on the panel… %1$d</string>
+    <string name="tilt_lay_up">Lay the phone screen up… %1$d</string>
+    <string name="tilt_lay_down">Turn it screen down, same place… %1$d</string>
+    <string name="tilt_hold_still">Hold still…</string>
+    <string name="tilt_moved">The phone moved during the reading. Try again.</string>
+    <string name="tilt_result">Tilt %1$s°</string>
+    <string name="tilt_result_uncalibrated">Tilt %1$s° (not calibrated: about ±0.3°)</string>
+    <string name="tilt_calibrate_up">Put the phone screen up on a flat, steady surface (a table or the floor) and tap Start.</string>
+    <string name="tilt_calibrate_down">Now tap Start and turn the phone screen down at the same place.</string>
+    <string name="tilt_calibrated">Calibrated.</string>
+    <plurals name="wall_faces_count">
+        <item quantity="one">%d face</item>
+        <item quantity="other">%d faces</item>
     </plurals>
 </resources>
