@@ -42,11 +42,13 @@ class TiltMeter(private val activity: Activity) {
             .setNegativeButton(android.R.string.cancel, null)
             .show()
         var tilt: Float? = null
+        var cancel: () -> Unit = {}
+        dialog.setOnDismissListener { cancel() }
         val start = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         start.setOnClickListener {
             tilt?.let { onTilt(it); dialog.dismiss(); return@setOnClickListener }
             start.isEnabled = false
-            record(text, R.string.tilt_press_on) { mean, still ->
+            cancel = record(text, R.string.tilt_press_on) { mean, still ->
                 start.isEnabled = true
                 if (mean == null || !still) {
                     text.setText(R.string.tilt_moved)
@@ -72,9 +74,12 @@ class TiltMeter(private val activity: Activity) {
             .show()
         val start = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         var up: Float? = null
+        var cancel: () -> Unit = {}
+        // Cancel mid-reading drops it: a calibration is saved only when both readings finish with the dialog open.
+        dialog.setOnDismissListener { cancel() }
         start.setOnClickListener {
             start.isEnabled = false
-            record(text, if (up == null) R.string.tilt_lay_up else R.string.tilt_lay_down) { mean, still ->
+            cancel = record(text, if (up == null) R.string.tilt_lay_up else R.string.tilt_lay_down) { mean, still ->
                 start.isEnabled = true
                 if (mean == null || !still) { text.setText(R.string.tilt_moved); return@record }
                 val first = up
@@ -90,16 +95,32 @@ class TiltMeter(private val activity: Activity) {
         }
     }
 
-    /** Counts down in [text] with [prompt], then records; [done] gets the mean sample and whether the phone stayed still. */
-    private fun record(text: TextView, prompt: Int, done: (FloatArray?, Boolean) -> Unit) {
-        val sensor = accel ?: return done(null, false)
+    /**
+     * Counts down in [text] with [prompt], then records; [done] gets the mean sample and whether the phone stayed
+     * still. Returns a cancel that stops the countdown, the sensor and the beeps, and drops the result.
+     */
+    private fun record(text: TextView, prompt: Int, done: (FloatArray?, Boolean) -> Unit): () -> Unit {
+        val sensor = accel ?: run { done(null, false); return {} }
         val samples = ArrayList<FloatArray>()
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) { samples.add(event.values.copyOf(3)) }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
         val tone = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull()
+        var released = false
+        fun release() {
+            if (released) return
+            released = true
+            sensors.unregisterListener(listener)
+            handler.postDelayed({ tone?.release() }, 400)
+        }
         var left = (COUNTDOWN_MS / 1000).toInt()
+        val finish = Runnable {
+            tone?.startTone(ToneGenerator.TONE_PROP_ACK, 200)
+            release()
+            val (mean, still) = Inclinometer.mean(samples)
+            done(mean.takeIf { samples.size >= MIN_SAMPLES }, still)
+        }
         val tick = object : Runnable {
             override fun run() {
                 if (left > 0) {
@@ -111,16 +132,15 @@ class TiltMeter(private val activity: Activity) {
                 text.setText(R.string.tilt_hold_still)
                 tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 150)
                 sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-                handler.postDelayed({
-                    sensors.unregisterListener(listener)
-                    tone?.startTone(ToneGenerator.TONE_PROP_ACK, 200)
-                    handler.postDelayed({ tone?.release() }, 400)
-                    val (mean, still) = Inclinometer.mean(samples)
-                    done(mean.takeIf { samples.size >= MIN_SAMPLES }, still)
-                }, RECORD_MS)
+                handler.postDelayed(finish, RECORD_MS)
             }
         }
         tick.run()
+        return {
+            handler.removeCallbacks(tick)
+            handler.removeCallbacks(finish)
+            release()
+        }
     }
 
     companion object {

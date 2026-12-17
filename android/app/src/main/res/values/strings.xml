@@ -358,6 +358,7 @@
     <string name="estimate_faces">Estimate from scan</string>
     <string name="estimate_faces_pick">Estimate from which scan?</string>
     <string name="estimate_faces_none">No usable scan of %1$s yet: scan the wall (a scan that did not drift) first.</string>
+    <string name="finding_wall_scans">Finding scans of this wall…</string>
     <string name="estimating_faces">Estimating the faces…</string>
     <string name="estimate_faces_failed">No faces found in that scan.</string>
     <string name="estimate_faces_done">%1$d faces from the scan of %2$s. Sizes can be a few %% off: correct what you know.</string>

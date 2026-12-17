@@ -703,7 +703,19 @@ class MainActivity : AppCompatActivity() {
      * and hands them to [onFaces], which replaces the form's faces; Cancel on the form keeps the saved ones.
      */
     private fun handleEstimateFaces(wall: Wall, onFaces: (List<WallFace>) -> Unit) {
-        val scans = CaptureStore.wallScans(this, wall.id)
+        // Judging the scans reads each one's scene.json (~250 KB): off the main thread.
+        val listing = AlertDialog.Builder(this).setMessage(R.string.finding_wall_scans).setCancelable(false).show()
+        thread(name = "wall-scans") {
+            val scans = runCatching { CaptureStore.wallScans(this, wall.id) }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                listing.dismiss()
+                pickScanToEstimate(wall, scans, onFaces)
+            }
+        }
+    }
+
+    private fun pickScanToEstimate(wall: Wall, scans: List<File>, onFaces: (List<WallFace>) -> Unit) {
         if (scans.isEmpty()) {
             Toast.makeText(this, getString(R.string.estimate_faces_none, wall.name), Toast.LENGTH_LONG).show()
             return

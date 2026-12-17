@@ -51,6 +51,23 @@ class FaceEstimateTest {
     }
 
     @Test
+    fun aRoofIsMeasuredAcrossTheWallAndOutFromIt() {
+        // Wall facing ARCore +X (where WallFrame's roof fallback, world Z, runs across the wall); a flat roof 3 m wide
+        // (z −1.5..1.5) and 1.2 m deep (x 0..1.2) at y = 3, facing down.
+        val wall = Plane(0f, 0f, 0f, 1f, 0f, 0f)
+        val roof = Plane(0f, 3f, 0f, 0f, -1f, 0f)
+        val a = FaceEstimate.sizeAxes(roof, wall)
+        // Height (along) runs out from the wall (±x), width across it (±z).
+        assertEquals(1f, kotlin.math.abs(a[3]), 1e-4f)
+        assertEquals(1f, kotlin.math.abs(a[2]), 1e-4f)
+        assertEquals(90f, FaceEstimate.tilt(roof), 1e-3f)
+        assertEquals(0f, FaceEstimate.turn(wall, roof), 0f)
+        // A vertical wall keeps height along world up.
+        val v = FaceEstimate.sizeAxes(wall, wall)
+        assertEquals(1f, v[4], 1e-4f)
+    }
+
+    @Test
     fun tiltIsPositiveForAnOverhangAndTurnCountsCounterclockwiseFromAbove() {
         val r = Math.toRadians(20.0)
         // Overhang: the normal toward the climber points down.

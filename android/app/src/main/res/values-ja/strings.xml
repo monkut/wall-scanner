@@ -342,6 +342,7 @@
     <string name="estimate_faces">スキャンから推定</string>
     <string name="estimate_faces_pick">どのスキャンから推定しますか?</string>
     <string name="estimate_faces_none">%1$s の使えるスキャンがまだありません: 先に壁をスキャンしてください(ずれのないスキャン)。</string>
+    <string name="finding_wall_scans">この壁のスキャンを探しています…</string>
     <string name="estimating_faces">面を推定しています…</string>
     <string name="estimate_faces_failed">そのスキャンに面が見つかりませんでした。</string>
     <string name="estimate_faces_done">%2$s のスキャンから %1$d 面。サイズは数 %% ずれることがあります: 分かる値を修正してください。</string>
