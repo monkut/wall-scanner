@@ -10,5 +10,4 @@
     <string name="def_tagged_desc">Placard (number, grade) at the start; holds by colour</string>
     <string name="def_outdoor_desc">Boulder or route on natural rock; no colour or tape, the line is marked by hand</string>
     <string name="status_initializing">Initialising camera…</string>
-    <string name="wall_faces_hint">Each flat panel of the wall. Tilt from vertical: + overhang, − slab. Turn: degrees from the first face, anticlockwise seen from above. Height runs along the slope. Estimate from a scan, then correct what you know.</string>
 </resources>

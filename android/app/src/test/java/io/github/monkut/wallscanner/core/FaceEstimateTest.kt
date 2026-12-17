@@ -94,21 +94,24 @@ class FaceEstimateTest {
     }
 
     @Test
-    fun aConfirmedMapKeepsItsFacesThroughJson() {
-        val faces = listOf(WallFace("Base", 0f, 0f, 4.55f, 1.82f), WallFace("Roof", 42.34f, -12.06f, 4.55f, 1.234f))
-        val map = WallMap.DEFAULT.withFaces(faces).confirm("2026-12-16T12:00:00+09:00")
-        assertTrue(map.valid)
-        val back = WallMap.fromJson(JSONObject(map.toJson().toString()))
+    fun aConfirmedMeasurementKeepsItsFacesThroughJson() {
+        val faces = listOf(WallFace("Base", 0f, 0f, 4.55f, 1.82f), WallFace("Roof", 42.34f, -12.06f, 4.55f, 1.234f, tiltMeasured = true))
+        val m = WallMeasurement.EMPTY.withFaces(faces, "2026-12-17T10:00:00+09:00", "20261217-095500").confirm("2026-12-17T12:00:00+09:00")
+        assertTrue(m.valid)
+        val back = WallMeasurement.fromJson(JSONObject(m.toJson().toString()))
         assertTrue(back.confirmed)
+        assertEquals("20261217-095500", back.source)
         assertEquals(2, back.faces.size)
         assertEquals("Roof", back.faces[1].name)
         assertEquals(42.3f, back.faces[1].tilt, 1e-4f)
         assertEquals(-12.1f, back.faces[1].turn, 1e-4f)
         assertEquals(1.234f, back.faces[1].height, 1e-6f)
-        // A map from before #74 has no faces and is not confirmed.
-        val old = WallMap.fromJson(JSONObject(WallMap.DEFAULT.toJson().toString()))
-        assertTrue(old.faces.isEmpty())
-        assertNull(old.confirmedAt)
-        assertFalse(WallMap.DEFAULT.withFaces(listOf(WallFace("Roof", 95f, 0f, 1f, 1f))).valid)
+        assertTrue(back.faces[1].tiltMeasured)
+        assertFalse(back.faces[0].tiltMeasured)
+        // A draft is not confirmed; a face past the form's ranges makes it invalid; a turned face is a side wall.
+        assertNull(WallMeasurement.fromJson(JSONObject(WallMeasurement.EMPTY.withFaces(faces, "t").toJson().toString())).confirmedAt)
+        assertFalse(WallMeasurement(listOf(WallFace("Roof", 95f, 0f, 1f, 1f))).valid)
+        assertTrue(WallFace("Side", 0f, 76f, 3f, 3f).side)
+        assertFalse(WallFace("Kick", 20f, -12f, 3f, 1f).side)
     }
 }

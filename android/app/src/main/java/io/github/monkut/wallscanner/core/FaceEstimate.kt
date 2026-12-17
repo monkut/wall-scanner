@@ -8,7 +8,8 @@ import kotlin.math.atan2
  * [WallSurface] gives its tilt (its normal against ARCore gravity, world +Y), its turn from the first face about
  * the vertical, and its size: the extent of the points it owns on its surface along [sizeAxes], trimmed of the
  * stray [CROP] at each edge. Holds and clutter stand off the surface and are left out by [SURFACE_BAND].
- * The size carries ARCore's scale error (a few %) and covers only what the scan saw: hence the edit.
+ * Faces come bottom to top. The size carries ARCore's scale error (a few %) and covers only what the scan saw:
+ * hence the edit.
  */
 object FaceEstimate {
     const val SURFACE_BAND = 0.05f
@@ -22,6 +23,7 @@ object FaceEstimate {
         val us = Array(n) { FloatArray(cloud.count) }
         val vs = Array(n) { FloatArray(cloud.count) }
         val counts = IntArray(n)
+        val sumY = DoubleArray(n)
         val out = FloatArray(4)
         val xyz = cloud.xyz
         for (i in 0 until cloud.count) {
@@ -33,9 +35,11 @@ object FaceEstimate {
             us[f][counts[f]] = a[0] * x + a[1] * y + a[2] * z
             vs[f][counts[f]] = a[3] * x + a[4] * y + a[5] * z
             counts[f]++
+            sumY[f] += y
         }
         val first = surface.primary.plane
-        return (0 until n).filter { counts[it] >= MIN_POINTS }.mapIndexed { k, f ->
+        // Bottom to top (mean height of each face's surface points): the order the wall's profile chains them in.
+        return (0 until n).filter { counts[it] >= MIN_POINTS }.sortedBy { sumY[it] / counts[it] }.mapIndexed { k, f ->
             val p = surface.faces[f].plane
             WallFace(name(k), tilt(p).coerceIn(WallFace.TILT_RANGE), turn(first, p), span(us[f], counts[f]), span(vs[f], counts[f]))
         }

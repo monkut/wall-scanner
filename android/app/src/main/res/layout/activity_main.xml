@@ -57,12 +57,29 @@
             app:strokeWidth="1dp" />
     </LinearLayout>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnPrimary"
+    <!-- Capture: New scan (routes) and Measure wall (#74: a wall's faces, its own input); Logbook: Add location. -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="@string/new_scan" />
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPrimary"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:text="@string/new_scan" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnMeasureWall"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:text="@string/measure_wall" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/heading"

@@ -72,11 +72,12 @@ object CaptureStore {
 
     fun hasScene(dir: File): Boolean = File(dir, SCENE_FILE).exists()
 
-    fun create(context: Context): File {
+    /** A new, empty capture directory named by the JST time, in [parent] (the captures list unless a wall's measurement scans). */
+    fun create(context: Context, parent: File = capturesDir(context)): File {
         val base = timestamp()
-        var dir = File(capturesDir(context), base)
+        var dir = File(parent, base)
         var suffix = 1
-        while (dir.exists()) dir = File(capturesDir(context), "$base-${suffix++}")
+        while (dir.exists()) dir = File(parent, "$base-${suffix++}")
         dir.mkdirs()
         return dir
     }
@@ -146,12 +147,17 @@ object CaptureStore {
     }.getOrNull()
 
     /**
-     * Captures of wall [wallId] a wall's faces can be estimated from (#74): with a point cloud and a judged scene
-     * that did not drift, newest first.
+     * Scans a wall's faces can be estimated from (#74), newest first: its measurement scans (in [WallStore.scansDir])
+     * and its route captures with a judged scene that did not drift. Reads each route capture's scene.json: call off
+     * the main thread.
      */
-    fun wallScans(context: Context, wallId: String): List<File> = list(context).filter { dir ->
-        File(dir, PLY_FILE).exists() && readPlace(dir).wallId == wallId &&
-            runCatching { JSONObject(readScene(dir)).optJSONObject("quality")?.optBoolean("drifted", true) == false }.getOrDefault(false)
+    fun wallScans(context: Context, wallId: String): List<File> {
+        val measured = WallStore.scansDir(context, wallId).listFiles { f -> File(f, PLY_FILE).exists() }?.toList() ?: emptyList()
+        val routes = list(context).filter { dir ->
+            File(dir, PLY_FILE).exists() && readPlace(dir).wallId == wallId &&
+                runCatching { JSONObject(readScene(dir)).optJSONObject("quality")?.optBoolean("drifted", true) == false }.getOrDefault(false)
+        }
+        return (measured + routes).sortedByDescending { it.name }
     }
 
     /** The wall's faces as capture [dir] saw them ([FaceEstimate]); null without a point cloud or a wall plane. Call off the main thread. */

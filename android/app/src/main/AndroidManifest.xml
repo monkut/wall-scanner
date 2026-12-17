@@ -43,6 +43,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".measure.WallMeasureActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".climbs.ClimbRecordActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

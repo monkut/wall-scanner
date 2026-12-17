@@ -2,13 +2,15 @@ package io.github.monkut.wallscanner.io
 
 import android.content.Context
 import io.github.monkut.wallscanner.core.WallMap
+import io.github.monkut.wallscanner.core.WallMeasurement
 import org.json.JSONObject
 import java.io.File
 
 /**
- * A gym wall's model on disk, `files/walls/<wallId>/wall.json` (`{ version, map }`): today the hand-entered
- * [WallMap] (#8 phase 4); the wall's faces, extent and a bare orthophoto join it when captures are placed on
- * the map. Removed with the wall ([LocationStore.removeWall]).
+ * A gym wall's model on disk, `files/walls/<wallId>/wall.json` (`{ version, map?, measurement? }`): the
+ * hand-entered [WallMap] (#8 phase 4) and the measured [WallMeasurement] (#74), each written without touching the
+ * other. Measurement scans live beside it in `scans/<timestamp>/` (a capture's files: points.ply, frames.json,
+ * scan.log), out of the captures list and the logbook. Removed with the wall ([LocationStore.removeWall]).
  */
 object WallStore {
     const val FILE = "wall.json"
@@ -16,19 +18,39 @@ object WallStore {
 
     fun dir(context: Context, wallId: String): File = File(File(context.filesDir, "walls"), wallId)
 
-    /** The wall's map, or null when none has been set up (or the file is unreadable). */
-    fun readMap(context: Context, wallId: String): WallMap? {
-        val file = File(dir(context, wallId), FILE)
-        if (!file.exists()) return null
-        return runCatching { JSONObject(file.readText()).optJSONObject("map")?.let(WallMap::fromJson) }.getOrNull()
-    }
+    /** Where the wall's measurement scans are kept. */
+    fun scansDir(context: Context, wallId: String): File = File(dir(context, wallId), "scans")
 
-    fun writeMap(context: Context, wallId: String, map: WallMap) {
-        val dir = dir(context, wallId).apply { mkdirs() }
-        File(dir, FILE).writeText(JSONObject().put("version", VERSION).put("map", map.toJson()).toString(2))
+    /** The wall's map, or null when none has been set up (or the file is unreadable). */
+    fun readMap(context: Context, wallId: String): WallMap? =
+        runCatching { read(context, wallId)?.optJSONObject("map")?.let(WallMap::fromJson) }.getOrNull()
+
+    fun writeMap(context: Context, wallId: String, map: WallMap) = write(context, wallId, "map", map.toJson())
+
+    /** The wall's measurement, or null when it has never been measured (or the file is unreadable). */
+    fun readMeasurement(context: Context, wallId: String): WallMeasurement? =
+        runCatching { read(context, wallId)?.optJSONObject("measurement")?.let(WallMeasurement::fromJson) }.getOrNull()
+
+    /** Refuses to overwrite a confirmed measurement: a changed wall is deleted and registered again. */
+    fun writeMeasurement(context: Context, wallId: String, measurement: WallMeasurement): Boolean {
+        if (readMeasurement(context, wallId)?.confirmed == true) return false
+        write(context, wallId, "measurement", measurement.toJson())
+        return true
     }
 
     fun remove(context: Context, wallId: String) {
         dir(context, wallId).deleteRecursively()
+    }
+
+    private fun read(context: Context, wallId: String): JSONObject? {
+        val file = File(dir(context, wallId), FILE)
+        if (!file.exists()) return null
+        return runCatching { JSONObject(file.readText()) }.getOrNull()
+    }
+
+    private fun write(context: Context, wallId: String, key: String, value: JSONObject) {
+        val dir = dir(context, wallId).apply { mkdirs() }
+        val o = read(context, wallId) ?: JSONObject()
+        File(dir, FILE).writeText(o.put("version", VERSION).put(key, value).toString(2))
     }
 }
