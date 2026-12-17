@@ -6,10 +6,10 @@
     <!-- Home -->
     <string name="mode_capture">Capture</string>
     <string name="mode_logbook">Logbook</string>
-    <string name="new_scan">New scan</string>
-    <string name="captures">Captures</string>
+    <string name="new_scan">Scan routes</string>
+    <string name="captures">Route scans</string>
     <string name="routes">Routes</string>
-    <string name="no_captures">No captures yet. Tap "New scan" to scan a wall.</string>
+    <string name="no_captures">No route scans yet. Tap "Scan routes" to scan a wall\'s routes; "Measure wall" measures the wall itself.</string>
     <string name="no_routes">No confirmed routes yet. Open a capture, identify its routes and tap Confirm.</string>
     <string name="incomplete_capture">Incomplete, diagnostics only</string>
     <string name="no_scene_hint">This capture has no 3D scene. Long-press it to share its diagnostics.</string>
@@ -203,7 +203,7 @@
     <string name="star_rating">★ %d</string>
     <string name="clear_rating">Clear</string>
     <string name="locations">Locations</string>
-    <string name="no_locations">No locations yet. Add one here or from New scan.</string>
+    <string name="no_locations">No locations yet. Add one here or from Scan routes.</string>
     <string name="add_location">Add location</string>
     <string name="location_name_taken">A location named %1$s already exists</string>
     <string name="edit">Edit</string>
@@ -344,12 +344,17 @@
         <item quantity="other">%d filmed attempts</item>
     </plurals>
     <!-- Measure wall (#74) -->
+    <string name="finish_measure">Finish and measure</string>
+    <string name="scan_mode_measure">Wall measurement · %1$s</string>
+    <string name="scan_mode_routes_any">Route scan</string>
+    <string name="scan_mode_routes">Route scan · %1$s</string>
+    <string name="measure_choose_gym">Which gym?</string>
+    <string name="measure_choose_wall">Which wall are you measuring?</string>
     <string name="measure_wall">Measure wall</string>
     <string name="measure_open">Open…</string>
     <string name="measure_not_measured">Not measured yet</string>
     <string name="measure_draft">draft</string>
     <string name="measure_gym_only">Walls are measured at a gym.</string>
-    <string name="measure_needs_wall">Pick or register the wall to measure.</string>
     <string name="measure_guide">Measuring %1$s: sweep the whole wall slowly, floor to top and edge to edge, including every fold. Holds do not matter.</string>
     <string name="measure_no_faces">No wall faces found yet: scan more of the wall, then Finish again.</string>
     <string name="measure_locked">This wall is confirmed and locked: delete it and register it again if it changed.</string>
@@ -362,19 +367,16 @@
     <string name="measure_face_turn">turned %1$s°</string>
     <string name="measure_tilt_by_phone">tilt measured with the phone</string>
     <string name="measure_tilt_by_scan">tilt estimated</string>
-    <string name="measure_scan">Scan</string>
-    <string name="measure_earlier_scan">Earlier scan</string>
+    <string name="measure_scan">Scan wall</string>
+    <string name="measure_past_scans">Past scans</string>
     <string name="measure_replace">This replaces the wall\'s current faces.</string>
     <string name="measure_replace_yes">Replace</string>
-    <string name="measure_no_scans">No scan of this wall yet: tap Scan.</string>
-    <string name="measure_scan_kind_measure">%1$s · measurement</string>
-    <string name="measure_scan_kind_route">%1$s · route scan</string>
-    <string name="finding_wall_scans">Finding scans of this wall…</string>
+    <string name="measure_no_scans">No measurement scan of this wall yet: tap Scan wall.</string>
     <string name="estimate_faces">Estimate</string>
-    <string name="estimate_faces_pick">Estimate the faces from which scan?</string>
+    <string name="estimate_faces_pick">Estimate the faces from which measurement scan?</string>
     <string name="estimating_faces">Estimating the faces…</string>
     <string name="estimate_faces_failed">No faces found in that scan.</string>
-    <string name="estimate_faces_done">%1$d faces from the scan of %2$s. Sizes can be a few %% off: correct what you know.</string>
+    <string name="estimate_faces_done">%1$d faces from the measurement scan of %2$s. Sizes can be a few %% off: correct what you know.</string>
     <string name="add_face">Add face</string>
     <string name="edit_face">Edit face</string>
     <string name="remove_face">Remove</string>
@@ -389,10 +391,10 @@
     <string name="tilt_vertical">vertical</string>
     <string name="tilt_overhang">%1$s° overhang</string>
     <string name="tilt_slab">%1$s° slab</string>
-    <string name="wall_map_confirm">Confirm wall</string>
-    <string name="wall_map_confirm_message">Confirm the faces of %1$s? A confirmed wall is locked: if the wall changes, delete it and register it again.</string>
-    <string name="wall_map_confirmed">confirmed</string>
-    <string name="wall_map_locked">Confirmed %1$s. Locked: if the wall changes, delete it and register it again.</string>
+    <string name="measure_confirm">Confirm wall</string>
+    <string name="measure_confirm_message">Confirm the faces of %1$s? A confirmed wall is locked: if the wall changes, delete it and register it again.</string>
+    <string name="measure_confirmed">confirmed</string>
+    <string name="measure_locked_since">Confirmed %1$s. Locked: if the wall changes, delete it and register it again.</string>
     <string name="measure_tilt">Measure tilt with the phone</string>
     <string name="tilt_instructions">Press the screen flat against the panel (screen side: the camera bump tilts the back) and hold still. Tap Start: it counts down, beeps, reads for 2 seconds and beeps again.</string>
     <string name="tilt_instructions_uncalibrated">Press the screen flat against the panel (screen side: the camera bump tilts the back) and hold still. Tap Start: it counts down, beeps, reads for 2 seconds and beeps again. Not calibrated yet: readings can be about 0.3° off; Calibrate takes a minute on any flat surface.</string>

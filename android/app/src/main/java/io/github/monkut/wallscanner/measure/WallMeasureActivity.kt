@@ -26,8 +26,8 @@ import kotlin.concurrent.thread
 
 /**
  * Measure wall (#74): a gym wall's faces, its own input apart from route scans. The side profile shows which face is
- * which (tap a face in the list to highlight and edit it); faces come from a measurement scan, an earlier scan of the
- * wall, or by hand, and every edit is saved as the draft at once. Confirm locks the wall: the screen then only shows
+ * which (tap a face in the list to highlight and edit it); faces come from a measurement scan of the wall (a new
+ * one, or a past one) or by hand, and every edit is saved as the draft at once. Route scans play no part. Confirm locks the wall: the screen then only shows
  * it, and a wall that changes is deleted and registered again.
  */
 class WallMeasureActivity : AppCompatActivity() {
@@ -45,9 +45,16 @@ class WallMeasureActivity : AppCompatActivity() {
         profile = findViewById(R.id.profile)
         tiltMeter = TiltMeter(this)
         findViewById<View>(R.id.btnScanMeasure).setOnClickListener { handleScan() }
-        findViewById<View>(R.id.btnEarlierScan).setOnClickListener { handleEarlierScan() }
+        findViewById<View>(R.id.btnPastScans).setOnClickListener { handlePastScans() }
         findViewById<View>(R.id.btnAddFace).setOnClickListener { handleEditFace(-1) }
         findViewById<View>(R.id.btnConfirm).setOnClickListener { handleConfirm() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        locationId = intent.getStringExtra(EXTRA_LOCATION) ?: locationId
+        wallId = intent.getStringExtra(EXTRA_WALL) ?: wallId
     }
 
     override fun onResume() {
@@ -64,7 +71,7 @@ class WallMeasureActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.wallMeta).text = Labels.join(
             this, location.name,
             if (faces.isEmpty()) getString(R.string.measure_not_measured) else resources.getQuantityString(R.plurals.wall_faces_count, faces.size, faces.size),
-            if (measurement.confirmed) getString(R.string.wall_map_confirmed) else if (faces.isEmpty()) "" else getString(R.string.measure_draft),
+            if (measurement.confirmed) getString(R.string.measure_confirmed) else if (faces.isEmpty()) "" else getString(R.string.measure_draft),
         )
         profile.faces = faces
         profile.selected = -1
@@ -95,10 +102,12 @@ class WallMeasureActivity : AppCompatActivity() {
         }
         val locked = measurement.confirmed
         findViewById<View>(R.id.editButtons).visibility = if (locked) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.btnConfirm).apply { visibility = if (locked) View.GONE else View.VISIBLE; isEnabled = faces.isNotEmpty() }
+        // Past scans only once there is one; Confirm only once there is something to confirm.
+        findViewById<View>(R.id.btnPastScans).visibility = if (WallStore.scans(this, wallId).isEmpty()) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.btnConfirm).visibility = if (locked || faces.isEmpty()) View.GONE else View.VISIBLE
         findViewById<TextView>(R.id.lockedText).apply {
             visibility = if (locked) View.VISIBLE else View.GONE
-            text = getString(R.string.wall_map_locked, Labels.isoDateTime(this@WallMeasureActivity, measurement.confirmedAt ?: ""))
+            text = getString(R.string.measure_locked_since, Labels.isoDateTime(this@WallMeasureActivity, measurement.confirmedAt ?: ""))
         }
     }
 
@@ -123,48 +132,29 @@ class WallMeasureActivity : AppCompatActivity() {
             .show()
     }
 
-    /** A new measurement scan of this wall; its Finish opens this screen again with the new faces. */
-    private fun handleScan() = confirmReplace {
-        startActivity(
-            Intent(this, ScanActivity::class.java)
-                .putExtra(ScanActivity.EXTRA_MEASURE, true)
-                .putExtra(ScanActivity.EXTRA_LOCATION, locationId)
-                .putExtra(ScanActivity.EXTRA_WALL, wallId)
-        )
-        finish()
-    }
+    /** A new measurement scan of this wall; its Finish comes back here with the new faces, leaving it comes back unchanged. */
+    private fun handleScan() = confirmReplace { startActivity(ScanActivity.measureIntent(this, locationId, wallId)) }
 
-    /** Faces from an earlier scan of the wall: its measurement scans and its route scans that did not drift. */
-    private fun handleEarlierScan() {
-        val busy = AlertDialog.Builder(this).setMessage(R.string.finding_wall_scans).setCancelable(false).show()
-        thread(name = "wall-scans") {
-            val scans = runCatching { CaptureStore.wallScans(this, wallId) }.getOrDefault(emptyList())
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                busy.dismiss()
-                if (scans.isEmpty()) {
-                    Toast.makeText(this, R.string.measure_no_scans, Toast.LENGTH_LONG).show()
-                    return@runOnUiThread
-                }
-                val measured = WallStore.scansDir(this, wallId)
-                val labels = scans.map {
-                    getString(if (it.parentFile == measured) R.string.measure_scan_kind_measure else R.string.measure_scan_kind_route, Labels.captureDate(this, it.name))
-                }
-                var index = 0
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.estimate_faces_pick)
-                    .setSingleChoiceItems(labels.toTypedArray(), index) { _, which -> index = which }
-                    .setPositiveButton(R.string.estimate_faces) { _, _ -> confirmReplace { estimate(scans[index]) } }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
-            }
+    /** Faces from one of the wall's earlier measurement scans (route scans stay with routes). */
+    private fun handlePastScans() {
+        val scans = WallStore.scans(this, wallId)
+        if (scans.isEmpty()) {
+            Toast.makeText(this, R.string.measure_no_scans, Toast.LENGTH_LONG).show()
+            return
         }
+        var index = 0
+        AlertDialog.Builder(this)
+            .setTitle(R.string.estimate_faces_pick)
+            .setSingleChoiceItems(scans.map { Labels.captureDate(this, it.name) }.toTypedArray(), index) { _, which -> index = which }
+            .setPositiveButton(R.string.estimate_faces) { _, _ -> confirmReplace { estimate(scans[index]) } }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun estimate(dir: File) {
         val busy = AlertDialog.Builder(this).setMessage(R.string.estimating_faces).setCancelable(false).show()
         thread(name = "estimate-faces") {
-            val faces = runCatching { CaptureStore.estimateFaces(dir) { getString(R.string.face_default_name, it + 1) } }.getOrNull()
+            val faces = runCatching { WallStore.estimateFaces(dir) { getString(R.string.face_default_name, it + 1) } }.getOrNull()
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 busy.dismiss()
@@ -228,9 +218,9 @@ class WallMeasureActivity : AppCompatActivity() {
         if (measurement.faces.isEmpty() || !measurement.valid) return
         val wallName = LocationStore.get(this, locationId).wall(wallId)?.name ?: ""
         AlertDialog.Builder(this)
-            .setTitle(R.string.wall_map_confirm)
-            .setMessage(getString(R.string.wall_map_confirm_message, wallName))
-            .setPositiveButton(R.string.wall_map_confirm) { _, _ ->
+            .setTitle(R.string.measure_confirm)
+            .setMessage(getString(R.string.measure_confirm_message, wallName))
+            .setPositiveButton(R.string.measure_confirm) { _, _ ->
                 val confirmed = measurement.confirm(CaptureStore.nowIso())
                 if (WallStore.writeMeasurement(this, wallId, confirmed)) measurement = confirmed
                 bind()
@@ -246,7 +236,10 @@ class WallMeasureActivity : AppCompatActivity() {
         private const val EXTRA_LOCATION = "location"
         private const val EXTRA_WALL = "wall"
 
+        /** Opens the wall's screen; one already open below a measurement scan is brought back (and reloads in onResume). */
         fun intent(context: Context, locationId: String, wallId: String): Intent =
-            Intent(context, WallMeasureActivity::class.java).putExtra(EXTRA_LOCATION, locationId).putExtra(EXTRA_WALL, wallId)
+            Intent(context, WallMeasureActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_LOCATION, locationId).putExtra(EXTRA_WALL, wallId)
     }
 }

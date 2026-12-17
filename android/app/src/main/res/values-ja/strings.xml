@@ -5,10 +5,10 @@
     <!-- ホーム -->
     <string name="mode_capture">キャプチャ</string>
     <string name="mode_logbook">ログブック</string>
-    <string name="new_scan">新規スキャン</string>
-    <string name="captures">キャプチャ一覧</string>
+    <string name="new_scan">ルートをスキャン</string>
+    <string name="captures">ルートのスキャン一覧</string>
     <string name="routes">ルート</string>
-    <string name="no_captures">キャプチャはまだありません。「新規スキャン」をタップして壁をスキャンしてください。</string>
+    <string name="no_captures">ルートのスキャンはまだありません。「ルートをスキャン」で壁のルートをスキャンします。壁そのものは「壁を測る」で測ります。</string>
     <string name="no_routes">確定済みのルートはまだありません。キャプチャを開いてルートを特定し、「確定」をタップしてください。</string>
     <string name="incomplete_capture">未完了（診断データのみ）</string>
     <string name="no_scene_hint">このキャプチャには 3D シーンがありません。長押しすると診断データを共有できます。</string>
@@ -200,7 +200,7 @@
     <string name="star_rating">★ %d</string>
     <string name="clear_rating">クリア</string>
     <string name="locations">場所</string>
-    <string name="no_locations">場所がまだありません。ここで追加するか、新規スキャンから登録してください。</string>
+    <string name="no_locations">場所がまだありません。ここで追加するか、ルートをスキャンから登録してください。</string>
     <string name="add_location">場所を追加</string>
     <string name="location_name_taken">「%1$s」という場所はすでに登録されています</string>
     <string name="edit">編集</string>
@@ -328,12 +328,17 @@
         <item quantity="other">撮影 %d トライ</item>
     </plurals>
     <!-- Measure wall (#74) -->
+    <string name="finish_measure">終了して計測</string>
+    <string name="scan_mode_measure">壁の計測 · %1$s</string>
+    <string name="scan_mode_routes_any">ルートのスキャン</string>
+    <string name="scan_mode_routes">ルートのスキャン · %1$s</string>
+    <string name="measure_choose_gym">どのジムですか？</string>
+    <string name="measure_choose_wall">どの壁を測りますか？</string>
     <string name="measure_wall">壁を測る</string>
     <string name="measure_open">開く…</string>
     <string name="measure_not_measured">まだ測っていません</string>
     <string name="measure_draft">下書き</string>
     <string name="measure_gym_only">壁はジムで測ります。</string>
-    <string name="measure_needs_wall">測る壁を選ぶか登録してください。</string>
     <string name="measure_guide">%1$s を計測中: 床から上まで、端から端まで、折れ目も含めて壁全体をゆっくりなぞってください。ホールドは関係ありません。</string>
     <string name="measure_no_faces">まだ壁の面が見つかりません: もっと壁をスキャンしてから、もう一度完了を押してください。</string>
     <string name="measure_locked">この壁は確定済みでロックされています: 変わった場合は削除して登録し直してください。</string>
@@ -346,19 +351,16 @@
     <string name="measure_face_turn">向き %1$s°</string>
     <string name="measure_tilt_by_phone">傾きはスマホで計測</string>
     <string name="measure_tilt_by_scan">傾きは推定</string>
-    <string name="measure_scan">スキャン</string>
-    <string name="measure_earlier_scan">以前のスキャン</string>
+    <string name="measure_scan">壁をスキャン</string>
+    <string name="measure_past_scans">過去のスキャン</string>
     <string name="measure_replace">壁の今の面を置き換えます。</string>
     <string name="measure_replace_yes">置き換える</string>
-    <string name="measure_no_scans">この壁のスキャンがまだありません: スキャンを押してください。</string>
-    <string name="measure_scan_kind_measure">%1$s · 計測</string>
-    <string name="measure_scan_kind_route">%1$s · ルートのスキャン</string>
-    <string name="finding_wall_scans">この壁のスキャンを探しています…</string>
+    <string name="measure_no_scans">この壁の計測スキャンがまだありません: 「壁をスキャン」を押してください。</string>
     <string name="estimate_faces">推定</string>
-    <string name="estimate_faces_pick">どのスキャンから面を推定しますか?</string>
+    <string name="estimate_faces_pick">どの計測スキャンから面を推定しますか?</string>
     <string name="estimating_faces">面を推定しています…</string>
     <string name="estimate_faces_failed">そのスキャンに面が見つかりませんでした。</string>
-    <string name="estimate_faces_done">%2$s のスキャンから %1$d 面。サイズは数 %% ずれることがあります: 分かる値を修正してください。</string>
+    <string name="estimate_faces_done">%2$s の計測スキャンから %1$d 面。サイズは数 %% ずれることがあります: 分かる値を修正してください。</string>
     <string name="add_face">面を追加</string>
     <string name="edit_face">面を編集</string>
     <string name="remove_face">削除</string>
@@ -373,10 +375,10 @@
     <string name="tilt_vertical">垂直</string>
     <string name="tilt_overhang">%1$s° 前傾</string>
     <string name="tilt_slab">%1$s° スラブ</string>
-    <string name="wall_map_confirm">壁を確定</string>
-    <string name="wall_map_confirm_message">%1$s の面を確定しますか? 確定した壁はロックされます: 壁が変わったら削除して登録し直してください。</string>
-    <string name="wall_map_confirmed">確定済み</string>
-    <string name="wall_map_locked">%1$s に確定。ロック中: 壁が変わったら削除して登録し直してください。</string>
+    <string name="measure_confirm">壁を確定</string>
+    <string name="measure_confirm_message">%1$s の面を確定しますか? 確定した壁はロックされます: 壁が変わったら削除して登録し直してください。</string>
+    <string name="measure_confirmed">確定済み</string>
+    <string name="measure_locked_since">%1$s に確定。ロック中: 壁が変わったら削除して登録し直してください。</string>
     <string name="measure_tilt">スマホで傾きを測る</string>
     <string name="tilt_instructions">画面側をパネルに平らに押し当て(背面はカメラの出っ張りで傾きます)、静止してください。開始を押すとカウントダウン後にビープ音、2 秒間測って再びビープ音が鳴ります。</string>
     <string name="tilt_instructions_uncalibrated">画面側をパネルに平らに押し当て(背面はカメラの出っ張りで傾きます)、静止してください。開始を押すとカウントダウン後にビープ音、2 秒間測って再びビープ音が鳴ります。まだ校正していません: 約 0.3° ずれることがあります。校正は平らな場所で 1 分ほどです。</string>

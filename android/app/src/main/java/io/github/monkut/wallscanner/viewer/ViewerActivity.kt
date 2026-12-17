@@ -63,7 +63,7 @@ class ViewerActivity : AppCompatActivity() {
             CaptureStore.writeScene(captureDir, json)
             runOnUiThread {
                 Toast.makeText(this@ViewerActivity, R.string.scene_saved, Toast.LENGTH_SHORT).show()
-                finish() // back to the capture list / New scan screen
+                finish() // back to the capture list / Scan routes screen
             }
         }
 

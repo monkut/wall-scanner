@@ -1,6 +1,10 @@
 package io.github.monkut.wallscanner.io
 
 import android.content.Context
+import io.github.monkut.wallscanner.core.FaceEstimate
+import io.github.monkut.wallscanner.core.PlyReader
+import io.github.monkut.wallscanner.core.SceneBuilder
+import io.github.monkut.wallscanner.core.WallFace
 import io.github.monkut.wallscanner.core.WallMap
 import io.github.monkut.wallscanner.core.WallMeasurement
 import org.json.JSONObject
@@ -36,6 +40,17 @@ object WallStore {
         if (readMeasurement(context, wallId)?.confirmed == true) return false
         write(context, wallId, "measurement", measurement.toJson())
         return true
+    }
+
+    /** The wall's measurement scans with a point cloud, newest first. */
+    fun scans(context: Context, wallId: String): List<File> =
+        scansDir(context, wallId).listFiles { f -> File(f, CaptureStore.PLY_FILE).exists() }?.sortedByDescending { it.name } ?: emptyList()
+
+    /** The wall's faces as measurement scan [dir] saw them ([FaceEstimate]); null without a wall plane. Call off the main thread. */
+    fun estimateFaces(dir: File, name: (Int) -> String): List<WallFace>? {
+        val cloud = File(dir, CaptureStore.PLY_FILE).takeIf { it.exists() }?.inputStream()?.use { PlyReader.read(it) } ?: return null
+        val surface = SceneBuilder.surface(cloud, CaptureStore.readCameraPositions(dir))?.second ?: return null
+        return FaceEstimate.of(cloud, surface, name)
     }
 
     fun remove(context: Context, wallId: String) {

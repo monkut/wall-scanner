@@ -69,13 +69,13 @@
             android:text="@string/measure_scan" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnEarlierScan"
+            android:id="@+id/btnPastScans"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="8dp"
-            android:text="@string/measure_earlier_scan" />
+            android:text="@string/measure_past_scans" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAddFace"
@@ -92,7 +92,7 @@
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:layout_marginTop="12dp"
-        android:text="@string/wall_map_confirm" />
+        android:text="@string/measure_confirm" />
 
     <TextView
         android:id="@+id/lockedText"

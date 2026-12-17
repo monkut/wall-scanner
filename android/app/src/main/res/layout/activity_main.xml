@@ -57,7 +57,7 @@
             app:strokeWidth="1dp" />
     </LinearLayout>
 
-    <!-- Capture: New scan (routes) and Measure wall (#74: a wall's faces, its own input); Logbook: Add location. -->
+    <!-- Capture: Scan routes (routes) and Measure wall (#74: a wall's faces, its own input); Logbook: Add location. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
