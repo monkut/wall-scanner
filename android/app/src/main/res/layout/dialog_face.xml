@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Edit face (#74): name, tilt from vertical (+ overhang, − slab), turn from the first face, width across and
+<!-- Edit face (#74): name, tilt from vertical (+ overhang, − slab), turn from the main face, width across and
      height along its slope; Measure tilt reads the tilt with the phone's screen flat on the panel. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"

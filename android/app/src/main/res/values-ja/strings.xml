@@ -395,6 +395,7 @@
     <string name="tilt_calibrate_up">平らで安定した場所(テーブルや床)に画面を上にして置き、開始を押してください。</string>
     <string name="tilt_calibrate_down">開始を押して、同じ場所で画面を下にしてください。</string>
     <string name="tilt_calibrated">校正しました。</string>
+    <string name="tilt_calibrate_failed">平らな場所で画面を上、次に下にした測定になっていません。画面を上にして置き、もう一度開始を押してください。</string>
     <plurals name="wall_faces_count">
         <item quantity="other">%d 面</item>
     </plurals>

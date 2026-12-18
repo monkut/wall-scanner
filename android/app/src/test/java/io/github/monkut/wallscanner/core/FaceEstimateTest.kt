@@ -42,8 +42,9 @@ class FaceEstimateTest {
         assertEquals(0f, faces[0].tilt, 1f)
         assertEquals(30f, faces[1].tilt, 1.5f)
         assertEquals(0f, faces[1].turn, 1f)
-        assertEquals(3f, faces[0].width, 0.1f)
-        assertEquals(3f, faces[1].width, 0.1f)
+        // The stray-point crop is given back: an evenly scanned 3 m panel reads 3 m, not 2% short.
+        assertEquals(3f, faces[0].width, 0.03f)
+        assertEquals(3f, faces[1].width, 0.03f)
         // 2 m vertical + 1.5 m along the overhang; the seam splits them within a few cm.
         assertEquals(2f, faces[0].height, 0.1f)
         assertEquals(1.5f, faces[1].height, 0.1f)
@@ -86,7 +87,11 @@ class FaceEstimateTest {
         val ay = (g * cos(r)).toFloat(); val az = (g * sin(r)).toFloat()
         assertEquals(25f, Inclinometer.tilt(0f, ay, az), 1e-3f)
         val bias = 0.05f // ≈ 0.3°
-        assertEquals(25f, Inclinometer.tilt(0f, ay, az + bias, Inclinometer.calibrate(g * 0.99f + bias, -g * 0.99f + bias)), 1e-3f)
+        assertEquals(25f, Inclinometer.tilt(0f, ay, az + bias, Inclinometer.calibrate(g * 0.99f + bias, -g * 0.99f + bias)!!), 1e-3f)
+        // Two readings without turning the phone over, a surface too steep, or an offset no sensor has: no calibration.
+        assertNull(Inclinometer.calibrate(g, g))
+        assertNull(Inclinometer.calibrate(g * 0.7f, -g * 0.7f))
+        assertNull(Inclinometer.calibrate(g + 1.5f, -g + 1.5f))
         val (m, still) = Inclinometer.mean(List(100) { floatArrayOf(0f, ay + (it % 2) * 0.01f, az) })
         assertTrue(still)
         assertEquals(az, m[2], 1e-4f)

@@ -411,6 +411,7 @@
     <string name="tilt_calibrate_up">Put the phone screen up on a flat, steady surface (a table or the floor) and tap Start.</string>
     <string name="tilt_calibrate_down">Now tap Start and turn the phone screen down at the same place.</string>
     <string name="tilt_calibrated">Calibrated.</string>
+    <string name="tilt_calibrate_failed">That was not screen up, then screen down on a flat surface. Lay the phone screen up and tap Start again.</string>
     <plurals name="wall_faces_count">
         <item quantity="one">%d face</item>
         <item quantity="other">%d faces</item>

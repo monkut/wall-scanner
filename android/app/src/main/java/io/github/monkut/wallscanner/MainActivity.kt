@@ -478,8 +478,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Measure wall (#74), its own flow apart from route scans: the gym (gyms only) and the wall being measured (no
-     * "Without a wall"), both remembered with the route scan's choices. A wall never measured goes straight to its
-     * measurement scan; a measured one opens the Measure wall screen.
+     * "Without a wall"), both remembered with the route scan's choices. A wall with neither a measurement nor a
+     * measurement scan goes straight to its scan; any other opens the Measure wall screen (its Past scans included).
      */
     private fun handleMeasureWall() {
         val prefs = getPreferences(MODE_PRIVATE)
@@ -492,7 +492,8 @@ class MainActivity : AppCompatActivity() {
             pickWall(location, prefs.getString(PREF_WALL, null), measuring = true) { wall ->
                 if (wall == null) return@pickWall
                 prefs.edit().putString(PREF_WALL, wall.id).apply()
-                if (WallStore.readMeasurement(this, wall.id) == null) startActivity(ScanActivity.measureIntent(this, location.id, wall.id))
+                val untouched = WallStore.readMeasurement(this, wall.id) == null && WallStore.scans(this, wall.id).isEmpty()
+                if (untouched) startActivity(ScanActivity.measureIntent(this, location.id, wall.id))
                 else startActivity(WallMeasureActivity.intent(this, location.id, wall.id))
             }
         }
@@ -759,8 +760,10 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Single-choice list of registered locations plus "New location…"; the last used one is preselected. */
-    /** [gymsOnly]: Measure wall's picker (#74), walls are measured at gyms; route scans take every location. */
+    /**
+     * Single-choice list of registered locations plus "New location…"; the last used one is preselected.
+     * [gymsOnly]: Measure wall's picker (#74), walls are measured at gyms; route scans take every location.
+     */
     private fun pickLocation(preselectedId: String?, gymsOnly: Boolean = false, onPicked: (Location) -> Unit) {
         val registered = LocationStore.list(this).filter { !gymsOnly || it.kind == LocationKind.GYM }
         if (registered.isEmpty()) { handleNewLocation { onPicked(it) }; return }

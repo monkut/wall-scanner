@@ -228,7 +228,11 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
     /** Main thread, when the scene-builder thread ends; releases the log and processor if the screen is already gone. */
     private fun handleProcessingEnd() {
         processing = false
-        if (isDestroyed) release() else if (!isFinishing) processingOverlay.visibility = View.GONE
+        if (isDestroyed) { release(); return }
+        if (isFinishing) return
+        // Finish stopped the recording and nothing came of it: the scan goes on from Resume.
+        processingOverlay.visibility = View.GONE
+        btnRecord.setText(R.string.resume_scan)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -549,7 +553,9 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
 
     /**
      * A measurement's Finish (#74): the plane and faces of the merged cloud, saved as the wall's draft measurement,
-     * then the Measure wall screen. With no faces the scan stays open to scan more. Runs on the scene-builder thread.
+     * then the Measure wall screen. With no faces the scan stays open to scan more. A scan screen left during
+     * processing saves nothing: the Measure wall screen below already shows the faces it had, and the scan stays in
+     * Past scans. Runs on the scene-builder thread; the draft is written on the main thread, like every other edit.
      */
     private fun finishMeasurement(cloud: io.github.monkut.wallscanner.core.VoxelCloud, cameras: List<FloatArray>, panel: ProcessingPanel, t0: Long) {
         panel.update(ProcessingStage.CLOUD, 0f)
@@ -561,16 +567,20 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
                 " (${System.currentTimeMillis() - t0} ms)"
         )
         panel.update(ProcessingStage.WRITE, 0.5f)
-        val saved = faces.isNotEmpty() && WallStore.writeMeasurement(
-            this, wallId, (WallStore.readMeasurement(this, wallId) ?: WallMeasurement.EMPTY).withFaces(faces, CaptureStore.nowIso(), captureDir.name),
-        )
-        if (saved) finished = true
         runOnUiThread {
-            if (!saved) toast(getString(if (faces.isEmpty()) R.string.measure_no_faces else R.string.measure_locked))
-            else if (!isDestroyed && !isFinishing) {
+            if (isDestroyed || isFinishing) {
+                log.log("MEASURE not saved: the scan screen was left during processing")
+                handleProcessingEnd()
+                return@runOnUiThread
+            }
+            val saved = faces.isNotEmpty() && WallStore.writeMeasurement(
+                this, wallId, (WallStore.readMeasurement(this, wallId) ?: WallMeasurement.EMPTY).withFaces(faces, CaptureStore.nowIso(), captureDir.name),
+            )
+            if (saved) {
+                finished = true
                 startActivity(WallMeasureActivity.intent(this, intent.getStringExtra(EXTRA_LOCATION) ?: "", wallId))
                 finish()
-            }
+            } else toast(getString(if (faces.isEmpty()) R.string.measure_no_faces else R.string.measure_locked))
             handleProcessingEnd()
         }
     }

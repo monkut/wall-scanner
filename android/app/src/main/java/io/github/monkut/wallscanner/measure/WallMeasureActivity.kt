@@ -215,7 +215,11 @@ class WallMeasureActivity : AppCompatActivity() {
     }
 
     private fun handleConfirm() {
-        if (measurement.faces.isEmpty() || !measurement.valid) return
+        if (measurement.faces.isEmpty()) return
+        if (!measurement.valid) {
+            Toast.makeText(this, R.string.face_invalid, Toast.LENGTH_LONG).show()
+            return
+        }
         val wallName = LocationStore.get(this, locationId).wall(wallId)?.name ?: ""
         AlertDialog.Builder(this)
             .setTitle(R.string.measure_confirm)

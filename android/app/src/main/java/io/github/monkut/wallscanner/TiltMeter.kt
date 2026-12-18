@@ -13,6 +13,7 @@ import android.os.Looper
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import io.github.monkut.wallscanner.core.Inclinometer
+import io.github.monkut.wallscanner.core.WallFace
 
 /**
  * Measures a panel's tilt with the phone pressed flat against it, screen side on the panel (#74). The screen is
@@ -55,7 +56,8 @@ class TiltMeter(private val activity: Activity) {
                     start.setText(R.string.tilt_start)
                     return@record
                 }
-                val t = Inclinometer.tilt(mean[0], mean[1], mean[2], biasZ)
+                // A flat roof reads 90°: kept inside what a face can hold.
+                val t = Inclinometer.tilt(mean[0], mean[1], mean[2], biasZ).coerceIn(WallFace.TILT_RANGE)
                 tilt = t
                 text.text = activity.getString(if (calibrated) R.string.tilt_result else R.string.tilt_result_uncalibrated, Labels.degrees(t))
                 start.setText(R.string.tilt_use)
@@ -88,7 +90,14 @@ class TiltMeter(private val activity: Activity) {
                     text.setText(R.string.tilt_calibrate_down)
                     return@record
                 }
-                prefs.edit().putFloat(KEY_BIAS_Z, Inclinometer.calibrate(first, mean[2])).apply()
+                val bias = Inclinometer.calibrate(first, mean[2])
+                if (bias == null) {
+                    // Not screen up then screen down (the phone was not turned over, or the surface is too steep): start over.
+                    up = null
+                    text.setText(R.string.tilt_calibrate_failed)
+                    return@record
+                }
+                prefs.edit().putFloat(KEY_BIAS_Z, bias).apply()
                 dialog.dismiss()
                 android.widget.Toast.makeText(activity, R.string.tilt_calibrated, android.widget.Toast.LENGTH_LONG).show()
             }
@@ -118,6 +127,8 @@ class TiltMeter(private val activity: Activity) {
         val finish = Runnable {
             tone?.startTone(ToneGenerator.TONE_PROP_ACK, 200)
             release()
+            // The screen went away under the dialog (a configuration change): nothing is left to show the reading in.
+            if (activity.isDestroyed) return@Runnable
             val (mean, still) = Inclinometer.mean(samples)
             done(mean.takeIf { samples.size >= MIN_SAMPLES }, still)
         }

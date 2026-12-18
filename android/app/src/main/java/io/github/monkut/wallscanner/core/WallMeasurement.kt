@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 
 /**
  * One planar face of a wall (#74): a panel between folds. [tilt] is degrees from vertical (+ overhang, − slab),
- * [turn] the degrees the face's normal turns about the vertical from the first face's (counterclockwise seen from
+ * [turn] the degrees the face's normal turns about the vertical from the wall's main face's (counterclockwise seen from
  * above), [width] across and [height] along its slope, in metres. [tiltMeasured]: the tilt was read with the phone
  * flat on the panel (≈ 0.3°) rather than estimated from a scan.
  */

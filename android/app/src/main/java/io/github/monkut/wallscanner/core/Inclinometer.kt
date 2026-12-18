@@ -1,5 +1,6 @@
 package io.github.monkut.wallscanner.core
 
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
@@ -14,15 +15,24 @@ import kotlin.math.sqrt
 object Inclinometer {
     /** Mean readings steadier than this (m/s², per-axis standard deviation) come from a phone at rest. */
     const val MAX_STILL_STD = 0.05f
+    /** A calibration reading lies within ~35° of level: |z| at least this (m/s²). */
+    const val MIN_FLAT_Z = 8f
+    /** The largest z offset taken for a sensor's (m/s², ≈ 3°); phones measured 0.02–0.05. */
+    const val MAX_BIAS_Z = 0.5f
 
     fun tilt(ax: Float, ay: Float, az: Float, biasZ: Float = 0f): Float =
         Math.toDegrees(atan2((az - biasZ).toDouble(), sqrt((ax * ax + ay * ay).toDouble()))).toFloat()
 
     /**
-     * The z-axis offset from two mean z readings on the same flat surface (any slope): screen up reads g·cos α + b,
-     * screen down −g·cos α + b, so their mean is b.
+     * The z-axis offset from two mean z readings on the same flat surface (any gentle slope): screen up reads
+     * g·cos α + b, screen down −g·cos α + b, so their mean is b. Null when the readings are not a screen up and a
+     * screen down one ([MIN_FLAT_Z]) or the offset is beyond any real sensor's ([MAX_BIAS_Z]): a phone not turned
+     * over would otherwise store an offset of g and turn every later reading by tens of degrees.
      */
-    fun calibrate(zScreenUp: Float, zScreenDown: Float): Float = (zScreenUp + zScreenDown) / 2
+    fun calibrate(zScreenUp: Float, zScreenDown: Float): Float? {
+        if (zScreenUp < MIN_FLAT_Z || zScreenDown > -MIN_FLAT_Z) return null
+        return ((zScreenUp + zScreenDown) / 2).takeIf { abs(it) <= MAX_BIAS_Z }
+    }
 
     /** Mean of (x, y, z) samples and whether they were still enough to use, as (mean, still). */
     fun mean(samples: List<FloatArray>): Pair<FloatArray, Boolean> {

@@ -66,6 +66,10 @@ object WallStore {
     private fun write(context: Context, wallId: String, key: String, value: JSONObject) {
         val dir = dir(context, wallId).apply { mkdirs() }
         val o = read(context, wallId) ?: JSONObject()
-        File(dir, FILE).writeText(o.put("version", VERSION).put(key, value).toString(2))
+        // Written whole, then renamed over the old file: a kill mid-write leaves the old file, never half of one
+        // (an unreadable file would read as "no map, not confirmed" and lose the other key on the next write).
+        val tmp = File(dir, "$FILE.tmp")
+        tmp.writeText(o.put("version", VERSION).put(key, value).toString(2))
+        if (!tmp.renameTo(File(dir, FILE))) error("could not replace ${File(dir, FILE)}")
     }
 }

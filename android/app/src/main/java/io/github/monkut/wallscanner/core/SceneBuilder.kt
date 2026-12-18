@@ -79,7 +79,6 @@ object SceneBuilder {
         }
     }
 
-    /** The wall's height for route grouping: the scan's own extent, or [knownHeight] when that is taller. */
     /**
      * The wall plane fitted to [cloud] facing the cameras' centroid, and the wall's faces: a gym wall may be several
      * (a top that kicks back, a corner); outdoor rock keeps its one coarse plane and local relief. Null without a plane.
@@ -102,6 +101,7 @@ object SceneBuilder {
         return fit to if (outdoor) WallSurface.single(frame) else Facets.find(cloud, frame, viewer, random).surface
     }
 
+    /** The wall's height for route grouping: the scan's own extent, or [knownHeight] when that is taller. */
     fun wallHeight(extent: FloatArray, knownHeight: Float?): Float = maxOf(extent[3] - extent[1], knownHeight ?: 0f)
 
     /**

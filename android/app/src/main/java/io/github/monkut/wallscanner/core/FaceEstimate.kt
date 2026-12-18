@@ -1,14 +1,15 @@
 package io.github.monkut.wallscanner.core
 
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 
 /**
  * A wall's faces estimated from one scan (#74), for the climber to edit and confirm. Each face of the scan's
- * [WallSurface] gives its tilt (its normal against ARCore gravity, world +Y), its turn from the first face about
+ * [WallSurface] gives its tilt (its normal against ARCore gravity, world +Y), its turn from the main face (the scan's primary plane) about
  * the vertical, and its size: the extent of the points it owns on its surface along [sizeAxes], trimmed of the
  * stray [CROP] at each edge. Holds and clutter stand off the surface and are left out by [SURFACE_BAND].
- * Faces come bottom to top. The size carries ARCore's scale error (a few %) and covers only what the scan saw:
+ * Faces come bottom to top, side walls last. The size carries ARCore's scale error (a few %) and covers only what the scan saw:
  * hence the edit.
  */
 object FaceEstimate {
@@ -38,11 +39,13 @@ object FaceEstimate {
             sumY[f] += y
         }
         val first = surface.primary.plane
-        // Bottom to top (mean height of each face's surface points): the order the wall's profile chains them in.
-        return (0 until n).filter { counts[it] >= MIN_POINTS }.sortedBy { sumY[it] / counts[it] }.mapIndexed { k, f ->
-            val p = surface.faces[f].plane
-            WallFace(name(k), tilt(p).coerceIn(WallFace.TILT_RANGE), turn(first, p), span(us[f], counts[f]), span(vs[f], counts[f]))
-        }
+        // Bottom to top (mean height of each face's surface points), the order the wall's profile chains them in; side walls after.
+        return (0 until n).filter { counts[it] >= MIN_POINTS }
+            .sortedWith(compareBy({ abs(turn(first, surface.faces[it].plane)) > WallFace.SIDE_TURN }, { sumY[it] / counts[it] }))
+            .mapIndexed { k, f ->
+                val p = surface.faces[f].plane
+                WallFace(name(k), tilt(p).coerceIn(WallFace.TILT_RANGE), turn(first, p), span(us[f], counts[f]), span(vs[f], counts[f]))
+            }
     }
 
     /**
@@ -90,6 +93,7 @@ object FaceEstimate {
     private fun span(values: FloatArray, count: Int): Float {
         val sorted = values.copyOf(count).also { it.sort() }
         val lo = (count * CROP).toInt()
-        return sorted[count - 1 - lo] - sorted[lo]
+        // The crop also takes its share of an evenly scanned panel's own edges: given back, or every size reads 2% short.
+        return (sorted[count - 1 - lo] - sorted[lo]) / (1 - 2 * CROP)
     }
 }
