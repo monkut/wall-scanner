@@ -46,21 +46,8 @@ object SceneBuilder {
     ): SceneResult? {
         if (cloud.count == 0) return null
         progress(0f)
-        var tx = 0f; var ty = 0f; var tz = 0f
-        if (cameraPositions.isNotEmpty()) {
-            for (p in cameraPositions) { tx += p[0]; ty += p[1]; tz += p[2] }
-            tx /= cameraPositions.size; ty /= cameraPositions.size; tz /= cameraPositions.size
-        }
         val type = definition.type
-        val fit = (
-            if (type.outdoor) PlaneFitter.fit(cloud, random, tx, ty, tz, Tuning.OUTDOOR_PLANE_INLIER_DIST, Tuning.OUTDOOR_MAX_WALL_NORMAL_Y)
-            else PlaneFitter.fit(cloud, random, tx, ty, tz)
-            ) ?: return null
-        progress(0.3f)
-        val frame = WallFrame(fit.plane)
-        // A gym wall may be several faces (a top that kicks back, a corner); outdoor rock keeps its one coarse plane and local relief.
-        val viewer = if (cameraPositions.isEmpty()) null else floatArrayOf(tx, ty, tz)
-        val surface = if (type.outdoor) WallSurface.single(frame) else Facets.find(cloud, frame, viewer, random).surface
+        val (fit, surface) = surface(cloud, cameraPositions, random, type.outdoor) { progress(0.3f) } ?: return null
         val wall = if (type.outdoor) null else WallColor.of(cloud, surface)
         val extent = extent(cloud, surface)
         progress(0.45f)
@@ -90,6 +77,28 @@ object SceneBuilder {
             it.quality = result.quality
             it.steps = result.steps
         }
+    }
+
+    /**
+     * The wall plane fitted to [cloud] facing the cameras' centroid, and the wall's faces: a gym wall may be several
+     * (a top that kicks back, a corner); outdoor rock keeps its one coarse plane and local relief. Null without a plane.
+     */
+    fun surface(
+        cloud: VoxelCloud, cameraPositions: List<FloatArray>, random: Random = Random(42), outdoor: Boolean = false, onPlane: () -> Unit = {},
+    ): Pair<PlaneFit, WallSurface>? {
+        var tx = 0f; var ty = 0f; var tz = 0f
+        if (cameraPositions.isNotEmpty()) {
+            for (p in cameraPositions) { tx += p[0]; ty += p[1]; tz += p[2] }
+            tx /= cameraPositions.size; ty /= cameraPositions.size; tz /= cameraPositions.size
+        }
+        val fit = (
+            if (outdoor) PlaneFitter.fit(cloud, random, tx, ty, tz, Tuning.OUTDOOR_PLANE_INLIER_DIST, Tuning.OUTDOOR_MAX_WALL_NORMAL_Y)
+            else PlaneFitter.fit(cloud, random, tx, ty, tz)
+            ) ?: return null
+        onPlane()
+        val frame = WallFrame(fit.plane)
+        val viewer = if (cameraPositions.isEmpty()) null else floatArrayOf(tx, ty, tz)
+        return fit to if (outdoor) WallSurface.single(frame) else Facets.find(cloud, frame, viewer, random).surface
     }
 
     /** The wall's height for route grouping: the scan's own extent, or [knownHeight] when that is taller. */

@@ -86,7 +86,7 @@ class WallMap(
         val DEFAULT = WallMap(4f, 4f, SHEET_JIS.first, SHEET_JIS.second, 0.2f, TNutPattern.SQUARE, 0.1f, 0.1f)
 
         /** Stored to the millimetre. */
-        private fun mm(v: Float): Double = (v * 1000).roundToInt() / 1000.0
+        internal fun mm(v: Float): Double = (v * 1000).roundToInt() / 1000.0
 
         fun fromJson(o: JSONObject): WallMap = WallMap(
             o.getDouble("width").toFloat(), o.getDouble("height").toFloat(),

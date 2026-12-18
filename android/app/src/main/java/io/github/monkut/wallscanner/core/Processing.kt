@@ -40,5 +40,8 @@ class Processing(private val stages: List<ProcessingStage>) {
 
         /** The stages Reprocess runs: the pipeline on the saved cloud and keyframes, no merge. */
         val REPROCESS: List<ProcessingStage> = ProcessingStage.entries.filter { it != ProcessingStage.MERGE }
+
+        /** The stages a wall measurement's Finish runs (#74): merge, then the plane and faces; no holds or images. */
+        val MEASURE: List<ProcessingStage> = listOf(ProcessingStage.MERGE, ProcessingStage.CLOUD, ProcessingStage.WRITE)
     }
 }

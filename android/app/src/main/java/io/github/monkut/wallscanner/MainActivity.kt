@@ -38,6 +38,7 @@ import io.github.monkut.wallscanner.core.UnitSystem
 import io.github.monkut.wallscanner.core.WallMap
 import io.github.monkut.wallscanner.io.CaptureJoin
 import io.github.monkut.wallscanner.io.CaptureStore
+import io.github.monkut.wallscanner.measure.WallMeasureActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,12 +68,13 @@ import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 /**
- * Home screen with a mode switch. **Capture** mode: New scan plus the capture list (scan sessions opened in
- * the viewer to identify and confirm routes). **Logbook** mode: the registered locations with their progress;
+ * Home screen with a mode switch. **Capture** mode: two separate inputs, Scan routes (plus the list of route scans,
+ * opened in the viewer to identify and confirm routes) and Measure wall (#74: a gym wall's faces, with its own
+ * scan and its own screen, [WallMeasureActivity]; nothing of it appears in the list). **Logbook** mode: the registered locations with their progress;
  * tap one to list its confirmed routes (opened in [RouteActivity] to log sends) under a header with **Edit**
  * (name, kind, grade scale, coordinates, delete); at a gym the routes are grouped by wall (once the gym has
  * registered walls, each under a header with **Edit**: rename, delete) and inside by set (the routes on the wall
- * between two resets), each under a header with **Edit** (rename, retire, walls covered). New scan asks for the
+ * between two resets), each under a header with **Edit** (rename, retire, walls covered). Scan routes asks for the
  * location (a registered gym or outdoor area, or a new one), at a gym the wall and the set (an open one covering
  * that wall, or a new one), and then the wall type. The climber's picture in the header opens Settings: the profile
  * (picture, username, height, reach), the units its lengths are shown in, the face masks for climb videos, and the
@@ -83,8 +85,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyText: TextView
     private lateinit var heading: TextView
     private lateinit var summary: TextView
-    /** The screen's one primary action: New scan in Capture mode, Add location on the Logbook's locations level. */
+    /** The screen's primary action: Scan routes in Capture mode, Add location on the Logbook's locations level. */
     private lateinit var btnPrimary: MaterialButton
+    /** Capture mode's second input: Measure wall. */
+    private lateinit var btnMeasureWall: MaterialButton
     private lateinit var mode: MaterialButtonToggleGroup
     private var captures: List<File> = emptyList()
     private var routeRows: List<RouteRow> = emptyList()
@@ -134,6 +138,7 @@ class MainActivity : AppCompatActivity() {
         heading = findViewById(R.id.heading)
         summary = findViewById(R.id.summary)
         btnPrimary = findViewById(R.id.btnPrimary)
+        btnMeasureWall = findViewById<MaterialButton>(R.id.btnMeasureWall).apply { setOnClickListener { handleMeasureWall() } }
         mode = findViewById(R.id.mode)
         findViewById<View>(R.id.btnSettings).setOnClickListener { handleSettings() }
         mode.check(if (getPreferences(MODE_PRIVATE).getBoolean(PREF_MODE, false)) R.id.modeLogbook else R.id.modeCapture)
@@ -202,6 +207,7 @@ class MainActivity : AppCompatActivity() {
         }
         // One primary action per screen: label and handler decided together.
         btnPrimary.visibility = if (!logbook || selected == null) View.VISIBLE else View.GONE
+        btnMeasureWall.visibility = if (logbook) View.GONE else View.VISIBLE
         if (logbook) {
             btnPrimary.setText(R.string.add_location)
             btnPrimary.setOnClickListener { handleNewLocation(R.string.add_location, R.string.save) { refresh() } }
@@ -444,7 +450,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** New scan: pick the location (remembered), at a gym its wall and set (remembered), then how routes are marked there (remembered), then scan. */
+    /** Scan routes: pick the location (remembered), at a gym its wall and set (remembered), then how routes are marked there (remembered), then scan. */
     private fun handleNewScan() {
         val prefs = getPreferences(MODE_PRIVATE)
         pickLocation(prefs.getString(PREF_LOCATION, null)) { location ->
@@ -471,28 +477,52 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
+     * Measure wall (#74), its own flow apart from route scans: the gym (gyms only) and the wall being measured (no
+     * "Without a wall"), both remembered with the route scan's choices. A wall with neither a measurement nor a
+     * measurement scan goes straight to its scan; any other opens the Measure wall screen (its Past scans included).
+     */
+    private fun handleMeasureWall() {
+        val prefs = getPreferences(MODE_PRIVATE)
+        pickLocation(prefs.getString(PREF_LOCATION, null), gymsOnly = true) { location ->
+            if (location.kind != LocationKind.GYM) {
+                Toast.makeText(this, R.string.measure_gym_only, Toast.LENGTH_LONG).show()
+                return@pickLocation
+            }
+            prefs.edit().putString(PREF_LOCATION, location.id).apply()
+            pickWall(location, prefs.getString(PREF_WALL, null), measuring = true) { wall ->
+                if (wall == null) return@pickWall
+                prefs.edit().putString(PREF_WALL, wall.id).apply()
+                val untouched = WallStore.readMeasurement(this, wall.id) == null && WallStore.scans(this, wall.id).isEmpty()
+                if (untouched) startActivity(ScanActivity.measureIntent(this, location.id, wall.id))
+                else startActivity(WallMeasureActivity.intent(this, location.id, wall.id))
+            }
+        }
+    }
+
+    /**
      * Gym walls: single choice of the registered walls plus "New wall…"; the last used wall is preselected. A gym
      * without walls goes straight to the New wall form, whose "Without a wall" carries on with none. An outdoor
-     * area has no walls. Cancel runs [onCancel] (New scan stops; Set location keeps the capture's wall and set).
+     * area has no walls. Cancel runs [onCancel] (Scan routes stops; Set location keeps the capture's wall and set).
      */
-    private fun pickWall(location: Location, preselectedId: String?, onCancel: () -> Unit = {}, onPicked: (Wall?) -> Unit) {
+    private fun pickWall(location: Location, preselectedId: String?, onCancel: () -> Unit = {}, measuring: Boolean = false, onPicked: (Wall?) -> Unit) {
         if (location.kind != LocationKind.GYM) { onPicked(null); return }
         val walls = location.walls
-        if (walls.isEmpty()) { handleNewWall(location, onPicked); return }
+        if (walls.isEmpty()) { handleNewWall(location, allowNone = !measuring, onPicked); return }
         val labels = (walls.map { it.name } + getString(R.string.new_wall)).toTypedArray()
         var index = walls.indexOfFirst { it.id == preselectedId }.takeIf { it >= 0 } ?: 0
         AlertDialog.Builder(this)
-            .setTitle(R.string.choose_wall)
+            .setTitle(if (measuring) R.string.measure_choose_wall else R.string.choose_wall)
             .setSingleChoiceItems(labels, index) { _, which -> index = which }
-            .setPositiveButton(R.string.next) { _, _ -> if (index < walls.size) onPicked(walls[index]) else handleNewWall(location, onPicked) }
+            .setPositiveButton(R.string.next) { _, _ -> if (index < walls.size) onPicked(walls[index]) else handleNewWall(location, !measuring, onPicked) }
             .setNegativeButton(android.R.string.cancel) { _, _ -> onCancel() }
             .show()
     }
 
-    /** Registers a wall at the gym ("Main wall"); "Without a wall" goes on with none. */
-    private fun handleNewWall(location: Location, onPicked: (Wall?) -> Unit) =
+    /** Registers a wall at the gym ("Main wall"); with [allowNone] (a route scan), "Without a wall" goes on with none. */
+    private fun handleNewWall(location: Location, allowNone: Boolean = true, onPicked: (Wall?) -> Unit) =
         wallDialog(R.string.new_wall, R.string.next, location, existing = null, onSave = { onPicked(LocationStore.addWall(this, location.id, it)) }) {
-            it.setNegativeButton(R.string.without_wall) { _, _ -> onPicked(null) }
+            if (allowNone) it.setNegativeButton(R.string.without_wall) { _, _ -> onPicked(null) }
+            else it.setNegativeButton(android.R.string.cancel, null)
         }
 
     /** Edit from a wall header: rename, or delete (asks first). */
@@ -512,7 +542,10 @@ class MainActivity : AppCompatActivity() {
     ) {
         val view = LayoutInflater.from(this).inflate(R.layout.dialog_wall, null)
         val name = view.findViewById<EditText>(R.id.wallName).apply { setText(draft ?: existing?.name ?: "") }
-        if (existing != null) bindWallMap(view, existing)
+        if (existing != null) {
+            bindWallMeasurement(view, location, existing)
+            bindWallMap(view, existing)
+        }
         val builder = AlertDialog.Builder(this)
             .setTitle(title)
             .setView(view)
@@ -540,6 +573,19 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.delete) { _, _ -> LocationStore.removeWall(this, location.id, wall.id); refresh() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** The Edit wall form's measurement section (#74): the faces in short, and the way to the Measure wall screen. */
+    private fun bindWallMeasurement(view: View, location: Location, wall: Wall) {
+        view.findViewById<View>(R.id.wallMeasureSection).visibility = View.VISIBLE
+        val m = WallStore.readMeasurement(this, wall.id)
+        view.findViewById<TextView>(R.id.wallMeasureSummary).text =
+            if (m == null || m.faces.isEmpty()) getString(R.string.measure_not_measured)
+            else Labels.join(
+                this, resources.getQuantityString(R.plurals.wall_faces_count, m.faces.size, m.faces.size),
+                getString(if (m.confirmed) R.string.measure_confirmed else R.string.measure_draft),
+            )
+        view.findViewById<View>(R.id.btnWallMeasure).setOnClickListener { startActivity(WallMeasureActivity.intent(this, location.id, wall.id)) }
     }
 
     /** The Edit wall form's map section: what the wall map holds, and the button to its form (#8 phase 4). */
@@ -639,7 +685,7 @@ class MainActivity : AppCompatActivity() {
     /**
      * Gym sets: single choice of the open sets covering [wallId] (newest first) plus "New set…", with the
      * capture's own set kept in the list even when retired; the last used set is preselected, else the newest
-     * open one. An outdoor area has none. Cancel runs [onCancel] (New scan stops; Set location keeps the capture's set).
+     * open one. An outdoor area has none. Cancel runs [onCancel] (Scan routes stops; Set location keeps the capture's set).
      */
     private fun pickSet(picked: Location, wallId: String, preselectedId: String?, onCancel: () -> Unit = {}, onPicked: (WallSet?) -> Unit) {
         // Read the location again: a wall registered one step earlier is not on the object the location picker handed over.
@@ -714,14 +760,17 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Single-choice list of registered locations plus "New location…"; the last used one is preselected. */
-    private fun pickLocation(preselectedId: String?, onPicked: (Location) -> Unit) {
-        val registered = LocationStore.list(this)
+    /**
+     * Single-choice list of registered locations plus "New location…"; the last used one is preselected.
+     * [gymsOnly]: Measure wall's picker (#74), walls are measured at gyms; route scans take every location.
+     */
+    private fun pickLocation(preselectedId: String?, gymsOnly: Boolean = false, onPicked: (Location) -> Unit) {
+        val registered = LocationStore.list(this).filter { !gymsOnly || it.kind == LocationKind.GYM }
         if (registered.isEmpty()) { handleNewLocation { onPicked(it) }; return }
         val labels = (registered.map { "${it.name}\n${Labels.locationDetail(this, it)}" } + getString(R.string.new_location)).toTypedArray()
         var index = registered.indexOfFirst { it.id == preselectedId }.takeIf { it >= 0 } ?: 0
         AlertDialog.Builder(this)
-            .setTitle(R.string.choose_location)
+            .setTitle(if (gymsOnly) R.string.measure_choose_gym else R.string.choose_location)
             .setSingleChoiceItems(labels, index) { _, which -> index = which }
             .setPositiveButton(R.string.next) { _, _ ->
                 if (index < registered.size) onPicked(registered[index]) else handleNewLocation { onPicked(it) }
@@ -731,7 +780,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Registers a location and remembers it for the next New scan. Inside the scan flow the form is titled
+     * Registers a location and remembers it for the next Scan routes. Inside the scan flow the form is titled
      * "New location…" with Next; from the Logbook it is "Add location" with Save. A name already registered
      * (trimmed, case-insensitive) re-opens the form with the draft kept.
      */

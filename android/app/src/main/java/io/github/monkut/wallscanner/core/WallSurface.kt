@@ -63,11 +63,12 @@ class WallSurface(val faces: List<Face>) {
     val plane: Plane get() = primary.plane
     val multi: Boolean get() = faces.size > 1
 
-    /** Unfolded U, V and the distance in front of the owning face, into [out] (size ≥ 3). */
+    /** Unfolded U, V and the distance in front of the owning face, into [out] (size ≥ 3); with size ≥ 4, out[3] = the owning face's index. */
     fun project(x: Float, y: Float, z: Float, out: FloatArray) {
         if (!multi) {
             val f = primary.frame
             out[0] = f.u(x, y, z); out[1] = f.v(x, y, z); out[2] = f.d(x, y, z)
+            if (out.size > 3) out[3] = 0f
             return
         }
         var bestD = Float.MAX_VALUE
@@ -82,11 +83,12 @@ class WallSurface(val faces: List<Face>) {
             if (!face.owns(bu, bv)) continue
             val d = f.d(x, y, z)
             if (!face.nearer(d, primaryD)) continue
-            if (abs(d) < abs(bestD)) { bestD = d; out[0] = bu; out[1] = bv; out[2] = d; found = true }
+            if (abs(d) < abs(bestD)) { bestD = d; out[0] = bu; out[1] = bv; out[2] = d; found = true; if (out.size > 3) out[3] = i.toFloat() }
         }
         if (!found) {
             val f = primary.frame
             out[0] = f.u(x, y, z); out[1] = f.v(x, y, z); out[2] = f.d(x, y, z)
+            if (out.size > 3) out[3] = 0f
         }
     }
 

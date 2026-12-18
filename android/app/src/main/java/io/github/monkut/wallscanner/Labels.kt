@@ -35,6 +35,16 @@ object Labels {
         "${millimetres(map.sheetWidth)} × ${millimetres(map.sheetHeight)}", centimetres(map.pitch),
     )
 
+    /** Degrees as a plain number for a form field or a message: "12.5", "-3". */
+    fun degrees(d: Float): String = plain(d, 1)
+
+    /** A face's tilt in words (#74): "vertical", "20° overhang", "5° slab". */
+    fun tilt(c: Context, d: Float): String = when {
+        kotlin.math.abs(d) < 0.5f -> c.getString(R.string.tilt_vertical)
+        d > 0 -> c.getString(R.string.tilt_overhang, degrees(d))
+        else -> c.getString(R.string.tilt_slab, degrees(-d))
+    }
+
     /** Metres as a plain number for a form field or a summary: "4.2", "3.65". */
     fun metres(m: Float): String = plain(m, 2)
 

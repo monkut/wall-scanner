@@ -1,7 +1,7 @@
 package io.github.monkut.wallscanner.core
 
 /**
- * How a gym marks which holds belong to a route. Chosen at New scan, stored with the capture and used by
+ * How a gym marks which holds belong to a route. Chosen at Scan routes, stored with the capture and used by
  * post-processing to decide how routes are detected (see ARCHITECTURE.md "Route definition types").
  */
 enum class RouteDefinition(

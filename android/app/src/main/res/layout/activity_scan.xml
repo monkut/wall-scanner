@@ -16,6 +16,16 @@
         android:paddingHorizontal="20dp"
         android:paddingVertical="12dp">
 
+        <!-- Which scan this is: a route scan or a wall measurement (#74), and the wall. -->
+        <TextView
+            android:id="@+id/modeText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="4dp"
+            android:textAppearance="?attr/textAppearanceSubtitle1"
+            android:textColor="@color/chalk"
+            android:textStyle="bold" />
+
         <TextView
             android:id="@+id/statusText"
             android:layout_width="match_parent"

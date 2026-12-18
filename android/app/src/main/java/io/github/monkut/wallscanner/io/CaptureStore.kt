@@ -70,11 +70,12 @@ object CaptureStore {
 
     fun hasScene(dir: File): Boolean = File(dir, SCENE_FILE).exists()
 
-    fun create(context: Context): File {
+    /** A new, empty capture directory named by the JST time, in [parent] (the captures list unless a wall's measurement scans). */
+    fun create(context: Context, parent: File = capturesDir(context)): File {
         val base = timestamp()
-        var dir = File(capturesDir(context), base)
+        var dir = File(parent, base)
         var suffix = 1
-        while (dir.exists()) dir = File(capturesDir(context), "$base-${suffix++}")
+        while (dir.exists()) dir = File(parent, "$base-${suffix++}")
         dir.mkdirs()
         return dir
     }
@@ -91,7 +92,7 @@ object CaptureStore {
 
     fun writeScene(dir: File, json: String) = File(dir, SCENE_FILE).writeText(json)
 
-    /** capture.json: location, wall, set and route definition chosen at New scan, written before scanning so post-processing can use them. */
+    /** capture.json: location, wall, set and route definition chosen at Scan routes, written before scanning so post-processing can use them. */
     fun writeMeta(dir: File, definition: Definition, locationId: String, setId: String = "", wallId: String = "") {
         val json = JSONObject()
             .put("version", 2)
@@ -277,7 +278,7 @@ object CaptureStore {
     }
 
     /** World camera positions from frames.json (written at Finish); empty for captures without keyframes. */
-    private fun readCameraPositions(dir: File): List<FloatArray> {
+    fun readCameraPositions(dir: File): List<FloatArray> {
         val file = File(dir, FRAMES_RESOLVED)
         if (!file.exists()) return emptyList()
         return runCatching {

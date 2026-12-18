@@ -220,9 +220,13 @@ object LocationStore {
 
     private fun withWalls(l: Location, walls: List<Wall>) = Location(l.id, l.name, l.kind, l.gradeSystem, l.coords, l.sets, walls)
 
-    /** Removes location [id]; captures that point at it show as [UNKNOWN] afterwards. The id is not reused. */
+    /**
+     * Removes location [id] with its walls' models and measurement scans ([WallStore]); captures that point at it
+     * show as [UNKNOWN] afterwards. The id is not reused.
+     */
     fun remove(context: Context, id: String) {
         val stored = read(context)
+        stored.locations.firstOrNull { it.id == id }?.walls?.forEach { WallStore.remove(context, it.id) }
         write(context, stored.locations.filter { it.id != id }, stored.nextId)
     }
 

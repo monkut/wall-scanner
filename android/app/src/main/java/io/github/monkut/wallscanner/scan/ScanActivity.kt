@@ -30,27 +30,35 @@ import io.github.monkut.wallscanner.Labels
 import io.github.monkut.wallscanner.ProcessingPanel
 import io.github.monkut.wallscanner.R
 import io.github.monkut.wallscanner.core.Definition
+import io.github.monkut.wallscanner.core.FaceEstimate
 import io.github.monkut.wallscanner.core.Processing
 import io.github.monkut.wallscanner.core.ProcessingStage
 import io.github.monkut.wallscanner.core.Rigid
 import io.github.monkut.wallscanner.core.RouteDefinition
+import io.github.monkut.wallscanner.core.SceneBuilder
 import io.github.monkut.wallscanner.core.SceneJson
 import io.github.monkut.wallscanner.core.SegmentSnapper
 import io.github.monkut.wallscanner.core.Thumbnail
 import io.github.monkut.wallscanner.core.ScanGuide
 import io.github.monkut.wallscanner.core.Tuning
 import io.github.monkut.wallscanner.core.VoxelMap
+import io.github.monkut.wallscanner.core.WallMeasurement
+import io.github.monkut.wallscanner.measure.WallMeasureActivity
 import io.github.monkut.wallscanner.io.CaptureStore
+import io.github.monkut.wallscanner.io.Location
 import io.github.monkut.wallscanner.io.LocationStore
 import io.github.monkut.wallscanner.io.ScanLog
 import io.github.monkut.wallscanner.io.ScenePipeline
+import io.github.monkut.wallscanner.io.WallStore
 import io.github.monkut.wallscanner.viewer.ViewerActivity
 import java.io.File
 import java.util.EnumSet
+import java.util.Locale
 import kotlin.concurrent.thread
 
 class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
     private lateinit var glView: GLSurfaceView
+    private lateinit var modeText: TextView
     private lateinit var statusText: TextView
     private lateinit var guideText: TextView
     private var lastCueAtMs = 0L
@@ -66,11 +74,16 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
     private lateinit var captureDir: File
     private lateinit var log: ScanLog
     private lateinit var imu: ImuRecorder
-    private lateinit var definition: Definition
+    private var definition = Definition()
     private var session: Session? = null
     private var installRequested = false
     private var processing = false
     private var finished = false
+    /** A wall measurement (#74) rather than a route scan: its own folder under the wall, faces only at Finish. */
+    private var measure = false
+    private var wallId = ""
+    /** The guide line while nothing needs fixing: what a measurement scan should cover; empty for a route scan. */
+    private var idleGuide = ""
     /** Position fix for the location, requested only while the location has no coordinates yet. */
     private var gps: GpsFix? = null
     private var everRecorded = false
@@ -84,32 +97,25 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
         // A screen timeout pauses the ARCore session mid-scan and breaks tracking continuity.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         glView = findViewById(R.id.glView)
+        modeText = findViewById(R.id.modeText)
         statusText = findViewById(R.id.statusText)
         guideText = findViewById(R.id.guideText)
         btnRecord = findViewById(R.id.btnRecord)
         btnFinish = findViewById(R.id.btnFinish)
         processingOverlay = findViewById(R.id.processingOverlay)
 
-        captureDir = CaptureStore.create(this)
+        measure = intent.getBooleanExtra(EXTRA_MEASURE, false)
+        wallId = intent.getStringExtra(EXTRA_WALL) ?: ""
+        captureDir = if (measure) CaptureStore.create(this, WallStore.scansDir(this, wallId).apply { mkdirs() }) else CaptureStore.create(this)
         log = ScanLog(File(captureDir, ScanLog.FILE))
         ScanLog.active = log
         processor.log = log
         processor.keyframes = KeyframeWriter(captureDir)
         imu = ImuRecorder(this, File(captureDir, CaptureStore.IMU_FILE), log)
         processor.gyro = imu.gyro
-        definition = Definition(RouteDefinition.fromId(intent.getStringExtra(EXTRA_DEFINITION)))
-        CaptureStore.writeMeta(captureDir, definition, intent.getStringExtra(EXTRA_LOCATION) ?: "", intent.getStringExtra(EXTRA_SET) ?: "", intent.getStringExtra(EXTRA_WALL) ?: "")
         logEnvironment()
-        log.log("location: ${intent.getStringExtra(EXTRA_LOCATION) ?: "none"} · wall: ${intent.getStringExtra(EXTRA_WALL)?.ifEmpty { null } ?: "none"} · set: ${intent.getStringExtra(EXTRA_SET)?.ifEmpty { null } ?: "none"}")
         val location = LocationStore.get(this, intent.getStringExtra(EXTRA_LOCATION))
-        if (location.id.isNotEmpty() && location.coords == null) {
-            gps = GpsFix(this, log::log) { point ->
-                CaptureStore.writeGps(captureDir, point)
-                if (LocationStore.offerCoords(this, location.id, point)) log.log("gps: location ${location.id} (${location.name}) coordinates set to $point")
-            }
-        }
-        log.log("route definition: ${definition.type.id} (${definition.type.label}) · feet=${definition.rules.feet.id} volumesOn=${definition.rules.volumesOn}")
-        processor.maxDepth = if (definition.type.outdoor) Tuning.OUTDOOR_MAX_DEPTH_RANGE else Tuning.MAX_DEPTH_RANGE
+        if (measure) setUpMeasurement(location) else setUpRouteScan(location)
         log.log("depth range: ${processor.maxDepth} m · voxel cap ${Tuning.MAX_VOXELS} per segment · min hits at finish ${Tuning.MIN_VOXEL_HITS}")
 
         renderer = ArRenderer(this, segments, processor)
@@ -121,6 +127,36 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
 
         btnRecord.setOnClickListener { handleToggleRecording() }
         btnFinish.setOnClickListener { handleFinish() }
+    }
+
+    /** A route scan: its route definition, its set, and the gym's coordinates from GPS when it has none yet. */
+    private fun setUpRouteScan(location: Location) {
+        definition = Definition(RouteDefinition.fromId(intent.getStringExtra(EXTRA_DEFINITION)))
+        val setId = intent.getStringExtra(EXTRA_SET) ?: ""
+        CaptureStore.writeMeta(captureDir, definition, location.id, setId, wallId)
+        log.log("location: ${location.id.ifEmpty { "none" }} · wall: ${wallId.ifEmpty { "none" }} · set: ${setId.ifEmpty { "none" }}")
+        if (location.id.isNotEmpty() && location.coords == null) {
+            gps = GpsFix(this, log::log) { point ->
+                CaptureStore.writeGps(captureDir, point)
+                if (LocationStore.offerCoords(this, location.id, point)) log.log("gps: location ${location.id} (${location.name}) coordinates set to $point")
+            }
+        }
+        log.log("route definition: ${definition.type.id} (${definition.type.label}) · feet=${definition.rules.feet.id} volumesOn=${definition.rules.volumesOn}")
+        processor.maxDepth = if (definition.type.outdoor) Tuning.OUTDOOR_MAX_DEPTH_RANGE else Tuning.MAX_DEPTH_RANGE
+        val wallName = location.wall(wallId)?.name
+        modeText.text = if (wallName == null) getString(R.string.scan_mode_routes_any) else getString(R.string.scan_mode_routes, wallName)
+    }
+
+    /** A wall measurement (#74): the wall only; no routes, set or GPS. The guide line asks for the whole wall. */
+    private fun setUpMeasurement(location: Location) {
+        CaptureStore.writeMeta(captureDir, definition, location.id, wallId = wallId)
+        val wallName = location.wall(wallId)?.name ?: ""
+        log.log("MEASURE scan · location: ${location.id} · wall: $wallId ($wallName)")
+        processor.maxDepth = Tuning.MAX_DEPTH_RANGE
+        modeText.text = getString(R.string.scan_mode_measure, wallName)
+        btnFinish.setText(R.string.finish_measure)
+        idleGuide = getString(R.string.measure_guide, wallName)
+        showGuide(idleGuide)
     }
 
     override fun onResume() {
@@ -177,7 +213,8 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
         }
         if (!finished) {
             log.log("scan abandoned · segments=${segments.size} voxels=${segments.totalVoxels()}")
-            if (segments.totalVoxels() == 0) CaptureStore.delete(captureDir)
+            // A measurement scan left before its cloud was written is of no use to Past scans; a route scan keeps its diagnostics.
+            if (segments.totalVoxels() == 0 || (measure && !File(captureDir, CaptureStore.PLY_FILE).exists())) CaptureStore.delete(captureDir)
         }
         release()
     }
@@ -191,7 +228,11 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
     /** Main thread, when the scene-builder thread ends; releases the log and processor if the screen is already gone. */
     private fun handleProcessingEnd() {
         processing = false
-        if (isDestroyed) release() else if (!isFinishing) processingOverlay.visibility = View.GONE
+        if (isDestroyed) { release(); return }
+        if (isFinishing) return
+        // Finish stopped the recording and nothing came of it: the scan goes on from Resume.
+        processingOverlay.visibility = View.GONE
+        btnRecord.setText(R.string.resume_scan)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -257,7 +298,7 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
         }
         // The guide line says what to do about a loss from the frame it happens; the guide's own cues resume with tracking (onGuide).
         lostReason = if (tracking) null else reason
-        showGuide(if (tracking) "" else trackingHint(reason))
+        showGuide(if (tracking) idleGuide else trackingHint(reason))
     }
 
     /** What to do about a tracking loss, from ARCore's reason (#36); nothing for NONE, the session's normal start. */
@@ -281,7 +322,7 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
             ScanGuide.Cue.TOO_FAR -> getString(R.string.guide_too_far, measure?.distance ?: 0f)
             ScanGuide.Cue.FACE_WALL -> getString(R.string.guide_face_wall)
             ScanGuide.Cue.TOO_FAST -> getString(R.string.guide_too_fast)
-            null -> ""
+            null -> idleGuide
         }
         val now = SystemClock.elapsedRealtime()
         val held = if (lastCueAtMs == 0L) "" else " after ${(now - lastCueAtMs) / 1000.0}s"
@@ -413,7 +454,7 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
         processing = true
         renderer.recording = false
         processingOverlay.visibility = View.VISIBLE
-        val panel = ProcessingPanel(processingOverlay, Processing.FINISH)
+        val panel = ProcessingPanel(processingOverlay, if (measure) Processing.MEASURE else Processing.FINISH)
         panel.update(ProcessingStage.MERGE, 0f)
         thread(name = "scene-builder") {
             val t0 = System.currentTimeMillis()
@@ -467,6 +508,10 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
             log.log("merged: voxels=${cloud.count} cameraPositions=${cameras.size} (${System.currentTimeMillis() - t0} ms)")
             CaptureStore.writePly(captureDir, cloud)
             log.log("points.ply written (${File(captureDir, CaptureStore.PLY_FILE).length()} bytes)")
+            if (measure) {
+                finishMeasurement(cloud, cameras, panel, t0)
+                return@thread
+            }
 
             val result = ScenePipeline.build(captureDir, cloud, cameras, definition, assets, { log.log(it) }, panel::update, CaptureStore.knownWallHeight(this, captureDir))
             val elapsed = System.currentTimeMillis() - t0
@@ -506,6 +551,40 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
         }
     }
 
+    /**
+     * A measurement's Finish (#74): the plane and faces of the merged cloud, saved as the wall's draft measurement,
+     * then the Measure wall screen. With no faces the scan stays open to scan more. A scan screen left during
+     * processing saves nothing: the Measure wall screen below already shows the faces it had, and the scan stays in
+     * Past scans. Runs on the scene-builder thread; the draft is written on the main thread, like every other edit.
+     */
+    private fun finishMeasurement(cloud: io.github.monkut.wallscanner.core.VoxelCloud, cameras: List<FloatArray>, panel: ProcessingPanel, t0: Long) {
+        panel.update(ProcessingStage.CLOUD, 0f)
+        val surface = SceneBuilder.surface(cloud, cameras) { panel.update(ProcessingStage.CLOUD, 0.5f) }?.second
+        val faces = surface?.let { FaceEstimate.of(cloud, it) { i -> getString(R.string.face_default_name, i + 1) } } ?: emptyList()
+        log.log(
+            "MEASURE RESULT: faces=${faces.size} " +
+                faces.joinToString { String.format(Locale.US, "%s tilt %.1f° turn %.1f° %.2f × %.2f m", it.name, it.tilt, it.turn, it.width, it.height) } +
+                " (${System.currentTimeMillis() - t0} ms)"
+        )
+        panel.update(ProcessingStage.WRITE, 0.5f)
+        runOnUiThread {
+            if (isDestroyed || isFinishing) {
+                log.log("MEASURE not saved: the scan screen was left during processing")
+                handleProcessingEnd()
+                return@runOnUiThread
+            }
+            val saved = faces.isNotEmpty() && WallStore.writeMeasurement(
+                this, wallId, (WallStore.readMeasurement(this, wallId) ?: WallMeasurement.EMPTY).withFaces(faces, CaptureStore.nowIso(), captureDir.name),
+            )
+            if (saved) {
+                finished = true
+                startActivity(WallMeasureActivity.intent(this, intent.getStringExtra(EXTRA_LOCATION) ?: "", wallId))
+                finish()
+            } else toast(getString(if (faces.isEmpty()) R.string.measure_no_faces else R.string.measure_locked))
+            handleProcessingEnd()
+        }
+    }
+
     private fun mean(points: List<FloatArray>): FloatArray {
         val m = FloatArray(3)
         for (p in points) { m[0] += p[0]; m[1] += p[1]; m[2] += p[2] }
@@ -532,6 +611,13 @@ class ScanActivity : AppCompatActivity(), ArRenderer.Listener {
         const val EXTRA_LOCATION = "location"
         const val EXTRA_SET = "set"
         const val EXTRA_WALL = "wall"
+        /** true: a wall measurement (#74), [EXTRA_WALL] names the wall. */
+        const val EXTRA_MEASURE = "measure"
+
+        /** A measurement scan of wall [wallId] at gym [locationId] (#74). */
+        fun measureIntent(context: android.content.Context, locationId: String, wallId: String): android.content.Intent =
+            android.content.Intent(context, ScanActivity::class.java)
+                .putExtra(EXTRA_MEASURE, true).putExtra(EXTRA_LOCATION, locationId).putExtra(EXTRA_WALL, wallId)
         private const val CAMERA_PERMISSION_CODE = 1
         private const val MAX_CPU_IMAGE_WIDTH = 1920
         private const val MIN_VOXELS_TO_FINISH = 2000
